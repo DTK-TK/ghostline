@@ -277,6 +277,37 @@ describe("timing: never past the 5.3 s hard stop", () => {
   });
 });
 
+describe("temperature and the bank examples (false alarm on a real bank callback)", () => {
+  it("screening (the scoring call) runs at temperature 0", async () => {
+    generateContent.mockResolvedValue(ok());
+    await new GeminiAI().generateTurn([], "Hello", ctx);
+    expect(generateContent.mock.calls[0]![0].config.temperature).toBe(0);
+  });
+
+  it("the time-waster persona keeps 0.2 so its lines vary", async () => {
+    generateContent.mockResolvedValue(ok());
+    await new GeminiAI().generateTurn([], "Hello", { familyName: "Sun", inTimeWaster: true });
+    expect(generateContent.mock.calls[0]![0].config.temperature).toBe(0.2);
+  });
+
+  it("a retry on the fallback model uses the same temperature", async () => {
+    generateContent.mockRejectedValueOnce(apiError(429)).mockResolvedValueOnce(ok());
+    await new GeminiAI().generateTurn([], "Hello", ctx);
+    expect(generateContent.mock.calls.map((c) => c[0].config.temperature)).toEqual([0, 0]);
+  });
+
+  it("the screening prompt contrasts a real bank callback (LOW) with a bank scam (HIGH)", async () => {
+    generateContent.mockResolvedValue(ok());
+    await new GeminiAI().generateTurn([], "Hello", ctx);
+    const prompt = generateContent.mock.calls[0]![0].config.systemInstruction as string;
+    expect(prompt).toMatch(/is NOT a red flag by\s+itself/);
+    expect(prompt).toMatch(/Please hang up and call the number on the\s+back of your card[^\n]*-> 10, \[\]/);
+    expect(prompt).toMatch(/LOW: it asks for no code, PIN, card number, payment or transfer/);
+    expect(prompt).toMatch(/Confirm your PIN, read me the code we texted/);
+    expect(prompt).toMatch(/-> 95,\s+\[credential_request, payment_method, authority\]/);
+  });
+});
+
 describe("history: only the last 6 entries", () => {
   it("sends at most 6 earlier entries, newest kept, plus the latest line", async () => {
     generateContent.mockResolvedValue(ok());

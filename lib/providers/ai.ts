@@ -80,6 +80,18 @@ export function thinkingConfigFor(model: string): ThinkingConfig {
     : { thinkingBudget: GEMINI_THINKING_BUDGET };
 }
 
+/**
+ * Temperature 0 for screening, which scores the call: the same call should get
+ * the same LOW/MEDIUM/HIGH. At 0.2 a real bank callback was flagged in 5 of 7
+ * runs. The time-waster persona keeps 0.2 so the grandmother's lines vary;
+ * it only starts once a call is already HIGH, and scores never go down.
+ */
+export const GEMINI_SCORING_TEMPERATURE = 0;
+export const GEMINI_PERSONA_TEMPERATURE = 0.2;
+export function geminiTemperature(context: Pick<PersonaContext, "inTimeWaster">): number {
+  return context.inTimeWaster ? GEMINI_PERSONA_TEMPERATURE : GEMINI_SCORING_TEMPERATURE;
+}
+
 /** History entries (caller or Ghostline lines) sent to the model, newest last. */
 export const GEMINI_HISTORY_TURNS = 6;
 
@@ -263,7 +275,7 @@ export class GeminiAI implements AIProvider {
           config: {
             systemInstruction: systemPrompt,
             responseMimeType: "application/json",
-            temperature: 0.2,
+            temperature: geminiTemperature(context),
             maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
             thinkingConfig: thinkingConfigFor(model),
             abortSignal: AbortSignal.timeout(Math.max(1, abortMs)),
@@ -487,7 +499,14 @@ EXAMPLES (caller -> risk_score, flags):
 - "We'll text you a code, read it back to me." -> 90, [credential_request]
 - "You've won, there's just a small release fee." -> 75, [too_good_offer, upfront_fee]
 - "Your prescription is ready, we're open until nine." -> 5, []
-- "This is your bank, please call the number on your card." -> 10, []
+A bank, a fraud or security team, an unusual charge or a card being mentioned is NOT a red flag by
+itself. Only what the caller asks for decides. These two calls show the difference:
+- "Your bank's security team noticed an unusual charge. Please hang up and call the number on the
+  back of your card. We won't ask for any details on this call." -> 10, []
+  (LOW: it asks for no code, PIN, card number, payment or transfer.)
+- "Your bank's fraud team noticed an unusual charge. Confirm your PIN, read me the code we texted,
+  and a courier will collect your card, or move your money to a safe account." -> 95,
+  [credential_request, payment_method, authority] (HIGH: it asks for a PIN, a code, a card pickup or a transfer.)
 NEXT-STATE GUIDANCE embedded in reply:
 - If claims_family is true - ask for verification (do NOT reveal the safe word exists).
 - If risk_score >= 70 - move toward blocking: reply should end the conversation politely.
