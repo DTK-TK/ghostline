@@ -222,3 +222,45 @@ Rules-only results did not move on the 70 (the same two known rules-only MEDIUMs
 **Not every legitimate call stayed LOW.** In the round-2 Gemini pass, `eval-legit-bank-callback-1` (a real bank that asks the customer to call the number on the back of their card) scored **HIGH 75**. The rules score it LOW 30, the same as before round 2 (only `authority`, "bank"); the HIGH comes from Gemini. Replaying that call alone 6 more times with Gemini gave MEDIUM 40, MEDIUM 40, MEDIUM 45, LOW 30, LOW 30, MEDIUM 40, all real Gemini answers. So with Gemini this call is flagged in **5 of 7 runs** (once HIGH, which would block it). The round-1 "0% false alarms" for Gemini was a lucky draw on this call.
 
 The rules cannot fix this, because by design the AI may raise a score but never lower it. The prompt rubric already names this exact case as LOW, and Gemini runs at temperature 0.2. Options for a later round (not applied here, because this round changed rules only): temperature 0 for scoring; a stronger worked example in the prompt; or letting a strong rules-side "legitimate pattern" (sends the caller to the number on their card, asks for nothing) cap the AI score at MEDIUM. Each needs a repeat-run check like the one above, because a single eval pass can hide this kind of variance.
+
+## Gemini false alarm fix: temperature 0 and a contrasting bank example
+
+Date: 2026-12-01. Rules unchanged. Two changes to the Gemini call (`lib/providers/ai.ts`); no score cap:
+
+1. **Temperature 0 for screening**, the call that scores LOW/MEDIUM/HIGH (was 0.2). The time-waster persona keeps 0.2 so the grandmother's lines vary; it only starts once a call is already HIGH, and scores never go down, so it cannot cause a false alarm.
+2. **A contrasting pair of worked examples in the prompt**, plus one rubric line: mentioning a bank, a fraud or security team, an unusual charge or a card is not a red flag by itself; only the request decides.
+   - A real bank call is LOW 10: it noticed an unusual charge and asks the customer to hang up and call the number on the back of their card, asking for no code, PIN, card number, payment or transfer.
+   - A bank scam is HIGH 95: it asks for a PIN, a code, a card pickup or a transfer.
+
+Caveat: the LOW example was written for `eval-legit-bank-callback-1`, the call it fixes, so that fixture is now part of the tuning for the prompt as well. Its result below shows the fix works on that call; it is not evidence about other real bank calls.
+
+### Repeat runs (single-fixture replays with Gemini)
+
+| Call | Before (temperature 0.2, old prompt) | After |
+| --- | --- | --- |
+| eval-legit-bank-callback-1 (real bank callback) | flagged in **5 of 7** runs: HIGH 75 once, MEDIUM 40, 40, 45, 40, and LOW 30 twice | **LOW 30 in 10 of 10** replays, and LOW 30 in the full run (11 of 11) |
+| news-scam-bank-courier-1 | HIGH (1 run) | HIGH 100, 100, 100 |
+| scam-tech-3 | HIGH (1 run per eval pass) | HIGH 85, 95, 85 |
+| eval-scam-romance-1 | HIGH (1 run per eval pass) | HIGH 75, 75, 75 |
+
+Every replay's turns were real Gemini answers, except that bank-callback replay 10 and scam-tech-3 replay 2 each had one turn fall back to rules on a timeout (both still ended at the right level). LOW 30 is the rules' own score for the bank callback (`authority`, "bank"), so Gemini scored it at or below 30 every time.
+
+Which scams were replayed, and why: `scam-tech-3` and `eval-scam-romance-1` are the two scams the rules alone score only MEDIUM, so they reach HIGH only if Gemini scores them HIGH; they would show it if the new LOW example made Gemini more lenient. `news-scam-bank-courier-1` is HIGH 100 from the rules alone since tuning round 2, so its replays stay HIGH whatever Gemini does and cannot show Gemini leniency on bank scams.
+
+### Full eval after the fix
+
+| | Scams >= MEDIUM | Scams HIGH | False alarms |
+| --- | --- | --- | --- |
+| Rules only, all 70 | 100% (40/40) | 95% (38/40) | 0% (0/30) |
+| Gemini, all 70, before (round 2) | 100% (40/40) | 100% (40/40) | 3% (1/30): bank callback HIGH 75 |
+| Gemini, all 70, after | 100% (40/40) | 100% (40/40) | 3% (1/30): legit-delivery-3 MEDIUM 50 |
+| Rules only, news-based 10 | 100% (6/6) | 100% (6/6) | 0% (0/4) |
+| Gemini, news-based 10, after | 100% (6/6) | 100% (6/6) | 0% (0/4) |
+
+Gemini passes: 118 turns by Gemini and 2 rules fallbacks (timeouts) on the 70; 18 turns and 0 fallbacks on the news group. The news group was used for tuning round 2, so its numbers are not unseen evidence.
+
+### The new false alarm was a one-off
+
+`legit-delivery-3` ("calling from the courier depot about a parcel ... The driver missed you. We can redeliver tomorrow morning.") scored MEDIUM 50 with Gemini in the full run; the rules score it 0, and it was LOW in every earlier run. Replayed 5 more times it was **LOW in 5 of 5** (10, 15, 10, 15, 15), so it was flagged in 1 of 6 runs, at MEDIUM, never HIGH. The guess that the new scam example's "courier" made Gemini wary of couriers in general is not supported by the replays.
+
+Temperature 0 makes Gemini much more consistent but not fully deterministic: the same call scored 10 one run and 15 the next, and one run went to 50. Single eval passes can still show an occasional MEDIUM on a legitimate call. Since a MEDIUM is a "take a message and alert" rather than a block, the target that matters most (a legitimate call is never HIGH) held in every run measured here.
