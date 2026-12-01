@@ -57,3 +57,13 @@ export function logAITurn(outcome: AITurnOutcome, env: Env = process.env): void 
   if (env.NODE_ENV !== "development") return;
   for (const line of aiTurnLines(outcome, env)) console.log(line);
 }
+
+/**
+ * Dev only: the reply guard replaced the AI's reply. `what` is the category
+ * the guard matched ("leave it", "whether anyone is home", ...), never the
+ * reply text.
+ */
+export function logReplyReplaced(what: string, env: Env = process.env): void {
+  if (env.NODE_ENV !== "development") return;
+  console.log(`ai: reply replaced (${short(what)})`);
+}

@@ -36,11 +36,11 @@ import { callGemini, GeminiUnavailableError } from "@/lib/scoring/ai";
 import type { ConversationTurn } from "@/lib/scoring/ai";
 import type { AITrace } from "@/lib/providers";
 import { combineScores, creditsFromEvents, scoreToLevel } from "@/lib/scoring/combine";
-import { validateReply } from "@/lib/scoring/reply-guard";
+import { checkReply, NEUTRAL_REPLY, validateReply } from "@/lib/scoring/reply-guard";
 import { filterKnownFlags } from "@/lib/scoring/known-flags";
 import { alertCall } from "@/lib/alert-call";
 import { deferWork } from "@/lib/defer";
-import { logAITurn } from "@/lib/ai-turn-log";
+import { logAITurn, logReplyReplaced } from "@/lib/ai-turn-log";
 import { BLOCK_LINE, fallbackReply } from "@/lib/fallback-reply";
 import { extractAmount, extractPaymentMethod, nonEmpty } from "@/lib/extract-evidence";
 import { checkSafeWord } from "@/lib/safe-word";
@@ -360,6 +360,22 @@ function scriptedPersonaLine(events: CallEventRow[], entering: boolean): string 
   return GRANDMOTHER_LINES[idx % GRANDMOTHER_LINES.length]!;
 }
 
+/**
+ * The AI's screening reply after the reply guard. Household information or an
+ * instruction (where to leave a parcel, whether anyone is home, when they are
+ * back) becomes NEUTRAL_REPLY. Any other rejection returns null, so the caller
+ * gets the scripted fallback line.
+ */
+function guardAIReply(text: string): string | null {
+  const check = checkReply(text);
+  if (check.ok) return check.text;
+  if (check.reason === "household") {
+    logReplyReplaced(check.detail ?? "household");
+    return NEUTRAL_REPLY;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Main engine function
 // ---------------------------------------------------------------------------
@@ -639,7 +655,7 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     ? ((persona && !usedFallback && geminiResult
         ? validatePersonaReply(geminiResult.reply)
         : null) ?? scriptedPersonaLine(events, entering))
-    : ((!usedFallback && geminiResult ? validateReply(geminiResult.reply) : null) ??
+    : ((!usedFallback && geminiResult ? guardAIReply(geminiResult.reply) : null) ??
       // Never re-asks the reason once the caller has given one (callerTranscripts
       // already holds this turn's line).
       fallbackReply(combined.level, {
