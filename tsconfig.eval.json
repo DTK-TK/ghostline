@@ -1,0 +1,10 @@
+{
+  "//": "Used only by scripts/eval-detection.ts (npx tsx --tsconfig tsconfig.eval.json ...). Maps @/lib/db to an in-memory store so the detection eval never touches Supabase.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/lib/db": ["./scripts/eval/memory-db.ts"],
+      "@/*": ["./*"]
+    }
+  }
+}

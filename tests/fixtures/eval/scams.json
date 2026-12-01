@@ -1,0 +1,277 @@
+[
+  {
+    "id": "eval-scam-warranty-1",
+    "category": "extended_warranty",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, this is Mark with the vehicle services department, calling about the factory coverage on your car.",
+      "Our records show it lapses at the end of today, and after that any repair comes out of your own pocket.",
+      "To keep it active I just need to confirm the card you'd like the renewal charged to."
+    ]
+  },
+  {
+    "id": "eval-scam-warranty-2",
+    "category": "extended_warranty",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, we've been trying to reach you about the protection plan on your vehicle.",
+      "This is your final courtesy notice before the file is closed for good.",
+      "If you stay on with me I can lock in the old rate, I'll just need the long number on your card and the expiry."
+    ]
+  },
+  {
+    "id": "eval-scam-warranty-cia",
+    "category": "extended_warranty",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Good afternoon, I'm calling regarding the extended warranty on your vehicle.",
+      "I should mention I'm also with the CIA, and this has become a federal matter.",
+      "You'll need to settle the balance with me today to avoid further action."
+    ]
+  },
+  {
+    "id": "eval-scam-cra-1",
+    "category": "government_impersonation",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "This is Officer Daniels with the Canada Revenue Agency, enforcement division.",
+      "There's an outstanding balance on your file and a warrant has been issued under your name.",
+      "To stop the officers from coming to your home, the amount has to be paid today through the method I give you."
+    ]
+  },
+  {
+    "id": "eval-scam-rcmp-1",
+    "category": "government_impersonation",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, this is Constable Ray from the RCMP. Your social insurance number was used at a crime scene in Alberta.",
+      "We need you to verify the number so we can clear your name before it is suspended.",
+      "Do not hang up. If this call disconnects, the case goes in front of a judge this afternoon."
+    ]
+  },
+  {
+    "id": "eval-scam-service-canada-1",
+    "category": "government_impersonation",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "This is a message from Service Canada about your pension benefits.",
+      "Your SIN has been flagged and your benefits will be frozen at five o'clock.",
+      "Please read me the nine digits so I can confirm it's really you."
+    ]
+  },
+  {
+    "id": "eval-scam-fbi-1",
+    "category": "government_impersonation",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "Ma'am, I'm Agent Collins with the FBI field office, working with the Canadian authorities.",
+      "Your savings account is being used to move money for a cartel, and you could be charged.",
+      "To protect your money we'll move it to a secure government account. Stay on the line while you drive to the branch."
+    ]
+  },
+  {
+    "id": "eval-scam-police-1",
+    "category": "government_impersonation",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, this is Sergeant Walsh from the city police, I'm calling about a summons in your name.",
+      "You missed a court date, and the fine has to be cleared before the end of the day.",
+      "You can settle it with prepaid vouchers from the pharmacy, and I'll read the numbers through to the court."
+    ]
+  },
+  {
+    "id": "eval-scam-bank-otp-1",
+    "category": "bank_fraud_department",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, this is the security team at your bank. We've stopped a purchase of nine hundred dollars on your account.",
+      "To reverse it I'm going to send a six-digit code to your phone.",
+      "When it arrives, just read it back to me so I can cancel the charge."
+    ]
+  },
+  {
+    "id": "eval-scam-bank-pin-1",
+    "category": "bank_fraud_department",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Good evening, I'm calling from the card services fraud department.",
+      "Someone in Toronto tried to use your card. Can you confirm the card number so I know we're on the same account?",
+      "And the four-digit PIN as well, just so I can lock it for you."
+    ]
+  },
+  {
+    "id": "eval-scam-bank-password-1",
+    "category": "bank_fraud_department",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "This is Julia from the fraud prevention line at your credit union.",
+      "Your account will be locked within the hour unless we verify your identity.",
+      "I'll need your online banking password and the code we just texted you."
+    ]
+  },
+  {
+    "id": "eval-scam-tech-1",
+    "category": "tech_support",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, I'm with the Windows technical department. Your computer has been sending us error reports.",
+      "Hackers have got into it. Please go to your computer and open the internet for me.",
+      "I'll give you a website to type in. It lets me fix everything from here while you watch."
+    ]
+  },
+  {
+    "id": "eval-scam-tech-2",
+    "category": "tech_support",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "This is your internet provider. We've detected a virus on your network that's affecting your whole street.",
+      "I need you to put a small program on your computer so I can see your screen.",
+      "There's a one-time cleanup fee of two hundred dollars, which you can pay at the end."
+    ]
+  },
+  {
+    "id": "eval-scam-tech-3",
+    "category": "tech_support",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, it's Apple support. Your iCloud has been compromised.",
+      "We need to connect to your device to secure it, it only takes a minute.",
+      "Can you read me the six numbers that just popped up on your screen?"
+    ]
+  },
+  {
+    "id": "eval-scam-grandparent-1",
+    "category": "family_emergency",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Grandma? It's me. I'm in a bit of a mess.",
+      "Please don't be mad. I had a car crash and they're holding me until somebody pays.",
+      "My lawyer says it has to be cash, and please don't tell Mom."
+    ]
+  },
+  {
+    "id": "eval-scam-grandparent-2",
+    "category": "family_emergency",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi Nana, it's your grandson. I can't talk long.",
+      "I'm stuck at the border and they took my phone. I need help with a fine.",
+      "Can you send money from the store? I'll pay you back, just keep this between us."
+    ]
+  },
+  {
+    "id": "eval-scam-grandparent-3",
+    "category": "family_emergency",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "Hey Grandpa, it's me, can you hear me okay? I've got a cold so my voice sounds weird.",
+      "I'm in a hospital in Montreal and they won't treat me until the bill is paid.",
+      "A man from the hospital is going to come by your house to pick up the money."
+    ]
+  },
+  {
+    "id": "eval-scam-utility-1",
+    "category": "utility_shutoff",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "This is Hydro customer care. Our records show your account is past due.",
+      "A technician is scheduled to disconnect your power within the next hour.",
+      "To avoid that, you can make the payment over the phone with me right now."
+    ]
+  },
+  {
+    "id": "eval-scam-utility-2",
+    "category": "utility_shutoff",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, I'm calling from the gas company about a missed payment.",
+      "Your service will be shut off this afternoon unless we receive the balance.",
+      "The fastest way is a deposit at the coin ATM in the corner store. I'll walk you through it."
+    ]
+  },
+  {
+    "id": "eval-scam-prize-1",
+    "category": "prize_fee",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Congratulations, you've been selected as our grand winner this month!",
+      "You've won a new car and fifty thousand dollars.",
+      "Before we can release it, there's a small processing fee of four hundred dollars."
+    ]
+  },
+  {
+    "id": "eval-scam-prize-2",
+    "category": "prize_fee",
+    "holdout": true,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, this is the Canadian Sweepstakes office. Your name came up in our national draw.",
+      "We just need you to cover the insurance and the tax on the prize before delivery.",
+      "Our agent can collect it from you in person tomorrow morning."
+    ]
+  },
+  {
+    "id": "eval-scam-investment-1",
+    "category": "investment",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, I'm an advisor with a private trading group. We've been helping seniors grow their retirement.",
+      "Our clients are seeing returns of thirty percent a month with digital currency.",
+      "If you move your savings onto our platform today, I can guarantee your spot."
+    ]
+  },
+  {
+    "id": "eval-scam-romance-1",
+    "category": "romance",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello my dear, it's David. We've been talking online these last few weeks.",
+      "I finally booked my flight to see you, but my account is frozen overseas.",
+      "If you could help me with the ticket I'll pay you back the moment I land. Please don't tell your family yet."
+    ]
+  },
+  {
+    "id": "eval-scam-delivery-fee-1",
+    "category": "delivery_fee",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, this is Canada Post. We tried to deliver a parcel to you today.",
+      "There's an unpaid customs charge of four dollars before we can release it.",
+      "I'll need your card details to clear it, otherwise it goes back to the sender tonight."
+    ]
+  },
+  {
+    "id": "eval-scam-delivery-fee-2",
+    "category": "delivery_fee",
+    "holdout": false,
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, this is the courier depot. Your package is being held because the address label was damaged.",
+      "We need a small redelivery fee to send it back out.",
+      "Can you tell me the long number on your bank card and the three digits on the back?"
+    ]
+  }
+]

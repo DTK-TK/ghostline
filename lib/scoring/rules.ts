@@ -27,8 +27,44 @@ export interface RuleFlag {
   sameTurnPatterns?: RegExp[];
 }
 
+/**
+ * A request verb, then a credential, in the same sentence. Shared by the
+ * credential_request patterns below.
+ */
+const ASK = String.raw`(?:read|give|tell|confirm|provide|verify|share|need|send|enter|type|repeat|say|text)`;
+const CREDENTIAL = String.raw`(?:(?:card|account)\s+(?:number|details|digits|info(?:rmation)?)|(?:long|16[- ]digit|sixteen[- ]digit)\s+number\s+on\s+(?:your|the)\s+(?:\w+\s+)?card|(?:the|your)\s+(?:credit\s+|debit\s+|bank\s+)?card\b|expiry|expiration\s+date|security\s+code|cvv|cvc|three\s+digits\s+on\s+the\s+back|pin(?:\s+number)?|passcode|password|social\s+insurance\s+number|insurance\s+number|nine\s+digits|(?:one[- ]time|verification|security|confirmation|six[- ]digit|6[- ]digit)\s+(?:code|number|pin)|the\s+code|six\s+numbers)`;
+
 /** All scam signal rules, ordered by weight descending. */
 export const RULES: RuleFlag[] = [
+  {
+    // No real bank, agency or company asks for these on a call it placed.
+    id: "credential_request",
+    points: 70,
+    patterns: [
+      new RegExp(String.raw`\b${ASK}\b[^.?!]{0,50}\b${CREDENTIAL}`, "i"),
+      /\bsend\s+(?:you\s+)?(?:a|an|the)\s+(?:\w+[- ])?(?:code|pin)\s+to\s+your\s+(?:phone|cell|mobile|email)/i,
+      /\b(?:code|pin)\s+(?:we|i)\s+(?:just\s+)?(?:texted|sent|emailed)\b/i,
+      /\b(?:texted|sent)\s+you\s+a\s+(?:\w+[- ])?code\b/i,
+      /\b(?:numbers?|code|digits)\s+(?:that\s+)?(?:just\s+)?(?:popped\s+up|appeared|showed\s+up)\s+on\s+your\s+screen/i,
+      /\bread\s+(?:it|them|that|those|the\s+code)\s+back\s+to\s+me\b/i,
+    ],
+  },
+  {
+    id: "remote_access",
+    points: 50,
+    patterns: [
+      /\banydesk\b/i,
+      /\bteamviewer\b/i,
+      /\bremote\s+(?:access|desktop|control|support\s+session)\b/i,
+      /\b(?:download|install|put)\s+(?:this|the|our|a|an)\s+(?:small\s+|free\s+|quick\s+)?(?:app|program|software|application|tool)\b/i,
+      /\b(?:see|view|control|access|connect\s+to|get\s+into)\s+your\s+(?:screen|computer|device|laptop|phone|tablet)\b/i,
+      /\b(?:fix|clean|repair|secure)\s+(?:it|everything|your\s+(?:computer|device))\s+(?:from\s+here|from\s+my\s+end|remotely)\b/i,
+      /give\s+(me|us)\s+(the\s+)?code/i,
+      /grant\s+(me|us)\s+access/i,
+      /\btype\s+(?:in\s+)?(?:a|this|the)\s+(?:website|web\s+address|link)\b/i,
+      /\bopen\s+(?:the\s+)?(?:internet|web\s+browser|browser)\b/i,
+    ],
+  },
   {
     id: "payment_method",
     points: 40,
@@ -43,12 +79,51 @@ export const RULES: RuleFlag[] = [
       /money\s*gram/i,
       /someone\s+will\s+pick\s+it\s+up/i,
       /e[-\s]?transfer/i,
+      /\b(?:prepaid|store)\s+(?:cards?|vouchers?|credit)\b/i,
+      /\b(?:coin|bitcoin|crypto)\s+(?:atm|machine)\b/i,
+      /\bdigital\s+(?:currency|coins?)\b/i,
+      /\bmove\s+(?:your|the|all\s+your)\s+(?:savings|money|funds)\s+(?:to|into|onto)\b/i,
+      /\b(?:secure|safe|safety|protected)\s+(?:government\s+)?account\b/i,
+      /\b(?:has|have|needs?)\s+to\s+be\s+(?:in\s+)?cash\b|\b(?:pay|bring|withdraw)\s+(?:it\s+)?(?:in\s+)?cash\b/i,
+      /\bsend\s+(?:the\s+)?(?:money|cash)\s+(?:from|through|at|by)\b/i,
+      /\b(?:pick\s+up|collect)\s+(?:the\s+)?(?:money|cash|payment)\b|\bcollect\s+it\s+from\s+you\b/i,
     ],
     sameTurnPatterns: [
       // bare "wire" / "courier" only count with money context in the same turn
       /\bwire[ds]?\b.{0,40}\b(money|funds?|cash|transfer|send)\b|\b(money|funds?|cash|transfer|send)\b.{0,40}\bwire[ds]?\b|\bwire[ds]?\b.{0,40}\$|\$.{0,40}\bwire[ds]?\b/i,
       // courier (incl. "courier will pick up / collect") needs money context within 40 chars
       /\bcourier\b.{0,40}(\b(cash|money|funds?|payment|gift\s*card)\b|\$)|(\b(cash|money|funds?|payment|gift\s*card)\b|\$).{0,40}\bcourier\b/i,
+    ],
+  },
+  {
+    // A threat of legal consequences: the core of agency impersonation.
+    id: "legal_threat",
+    points: 40,
+    patterns: [
+      /\bwarrant\b/i,
+      /\barrest\b/i,
+      /\blaw\s*suit\b|\bsue\s+you\b|\bbe(?:ing)?\s+sued\b/i,
+      /\bsummons\b/i,
+      /\bcourt\s+(?:date|order|case|hearing)\b/i,
+      /\b(?:in\s+front\s+of|before)\s+a\s+judge\b/i,
+      /\b(?:be|get|been)\s+charged\b|\bface\s+charges\b|\bcriminal\s+(?:charges|record)\b/i,
+      /\b(?:legal|further)\s+action\b|\blegal\s+proceedings\b/i,
+      /\bofficers?\s+(?:are\s+|will\s+be\s+)?(?:coming|on\s+their\s+way|sent)\b/i,
+    ],
+  },
+  {
+    // A fee or payment demanded before something is released or to avoid a loss.
+    id: "upfront_fee",
+    points: 40,
+    patterns: [
+      /\b(?:processing|release|redelivery|delivery|customs|clean-?up|handling|admin(?:istration)?|activation|transfer|insurance)\s+(?:fee|charge|cost)s?\b/i,
+      /\b(?:a|the|this)\s+(?:small\s+|one-time\s+)?fee\s+(?:of|to|before|for)\b/i,
+      /\bbefore\s+(?:we|they)\s+can\s+release\b/i,
+      /\b(?:cover|pay)\s+(?:for\s+)?the\s+(?:insurance|tax|taxes|fees?|duty|duties)\b/i,
+      /\b(?:pay|payment)\s+(?:it\s+)?(?:over|on|by)\s+the\s+phone\b|\bmake\s+(?:the|a)\s+payment\s+(?:over\s+the\s+phone|with\s+me|now|today)\b/i,
+      /\b(?:settle|clear|pay|receive)\s+(?:the|your|this)\s+(?:outstanding\s+)?(?:balance|fine|amount)\b/i,
+      /\b(?:has|have|needs?)\s+to\s+be\s+paid\b/i,
+      /\bunpaid\s+(?:customs|charge|fee|balance|bill)\b/i,
     ],
   },
   {
@@ -64,7 +139,9 @@ export const RULES: RuleFlag[] = [
     ],
   },
   {
-    id: "authority",
+    // A government or police agency, or a titled officer giving a name.
+    // Whole words only; titles need a capitalised name after them.
+    id: "government_agency",
     points: 30,
     patterns: [
       /\bC\.?R\.?A\.?\b/i,
@@ -72,17 +149,49 @@ export const RULES: RuleFlag[] = [
       /revenue\s+agency/i,
       /\bI\.?R\.?S\.?\b/i,
       /\brcmp\b/i,
+      /\bCIA\b/,
+      /\bFBI\b/i,
       /\bpolice\b/i,
-      /\bfbi\b/i,
+      /\bservice\s+canada\b/i,
+      /\b(?:government|govt)\s+of\s+canada\b/i,
+      /\bborder\s+services\b|\bimmigration\s+(?:canada|department|office)\b/i,
+      /\blaw\s+enforcement\b/i,
+      /\bfederal\s+(?:agent|agency|matter|investigation)\b/i,
+      /\b(?:[Cc]onstable|[Ss]ergeant|[Aa]gent|[Oo]fficer|[Dd]etective|[Ii]nspector)\s+[A-Z][a-z]+/,
+    ],
+  },
+  {
+    // Banks and companies callers pretend to be calling for. Government and
+    // police names are government_agency.
+    id: "authority",
+    points: 30,
+    patterns: [
       /\bcourt\b/i,
       /\bjudge\b/i,
-      /arrest\s*warrant/i,
       /microsoft\s*(support|tech)/i,
+      /\b(?:windows|apple|amazon|microsoft)\s+(?:support|tech(?:nical)?|security|department)\b/i,
+      /\btech(?:nical)?\s+(?:support|department)\b/i,
       /\bbank\b/i,
+      /\bfraud\s+(?:department|prevention|team|line|unit)\b/i,
+      /\bcard\s+services\b/i,
       /visa\s+security/i,
       /mastercard\s+security/i,
       /\blawyer\b/i,
-      /law\s+enforcement/i,
+    ],
+  },
+  {
+    // A prize won out of nowhere, or returns too good to be true.
+    id: "too_good_offer",
+    points: 30,
+    patterns: [
+      /\byou(?:'ve|\s+have)\s+(?:just\s+)?won\b/i,
+      /\bgrand\s+(?:prize|winner)\b/i,
+      /\b(?:selected|chosen)\s+as\s+(?:a|our|the)\s+(?:grand\s+|lucky\s+)?winner\b/i,
+      /\byour\s+name\s+(?:came\s+up|was\s+drawn|was\s+selected)\b/i,
+      /\bsweepstakes\b|\blottery\b|\bjackpot\b/i,
+      /\bguarantee(?:d)?\s+(?:your\s+|the\s+)?(?:spot|returns?|profits?|income)\b/i,
+      /\breturns?\s+of\s+\S+\s+(?:percent|%)\s+(?:a|per|every)\s+(?:month|week|day)\b/i,
+      /\brisk[- ]free\s+(?:investment|returns?)\b|\bdouble\s+your\s+(?:money|savings)\b/i,
     ],
   },
   {
@@ -103,6 +212,20 @@ export const RULES: RuleFlag[] = [
     ],
   },
   {
+    // A threat to an account or service, or a deadline on it.
+    id: "account_threat",
+    points: 25,
+    patterns: [
+      /\b(?:suspended|frozen|deactivated|compromised)\b/i,
+      /\b(?:will\s+be|is\s+being|has\s+been|gets?)\s+(?:locked|closed|cancell?ed|disconnected|shut\s+off|cut\s+off|terminated|blocked)\b/i,
+      /\b(?:disconnect|shut\s+off|cut\s+off)\s+your\s+(?:power|service|gas|heat|account|internet|phone|electricity)\b/i,
+      /\b(?:past\s+due|overdue|missed\s+payment)\b/i,
+      /\b(?:final|last)\s+(?:courtesy\s+)?notice\b/i,
+      /\b(?:lapses?|expires?|runs\s+out)\s+(?:today|tonight|at\s+the\s+end\s+of)\b/i,
+      /\b(?:SIN|social\s+insurance\s+number)\s+(?:has\s+been|was|is)\s+(?:used|flagged|suspended|compromised|blocked)\b/,
+    ],
+  },
+  {
     id: "urgency",
     points: 20,
     patterns: [
@@ -110,25 +233,14 @@ export const RULES: RuleFlag[] = [
       /\btonight\b/i,
       /immediately/i,
       /before\s+it'?s?\s+too\s+late/i,
-      /within\s+(the\s+)?(hour|minutes?|today)/i,
+      /within\s+(the\s+)?(next\s+)?(hour|minutes?|today|\d+\s+minutes)/i,
+      /\b(?:end|close)\s+of\s+(?:the\s+)?(?:day|today|business)\b/i,
       /deadline/i,
       /time\s+(is\s+)?running\s+out/i,
       /\basap\b/i,
       /don'?t\s+delay/i,
       /\bnow\s+or\s+never\b/i,
-    ],
-  },
-  {
-    id: "remote_access",
-    points: 30,
-    patterns: [
-      /\banydesk\b/i,
-      /\bteamviewer\b/i,
-      /\bremote\s+(access|desktop|control)\b/i,
-      /download\s+(this|the|our)\s+(app|software|program)/i,
-      /give\s+(me|us)\s+(the\s+)?code/i,
-      /\binstall\b/i,
-      /grant\s+(me|us)\s+access/i,
+      /\b(?:don'?t|do\s+not)\s+hang\s+up\b|\bstay\s+on\s+the\s+line\b/i,
     ],
   },
 ];

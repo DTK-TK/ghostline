@@ -67,6 +67,12 @@ export const CALLING_WINDOW_MS = 10_000;
 const QUOTE_MAX = 140;
 
 const FLAG_LABELS: Record<string, string> = {
+  credential_request: "Asks for card, PIN, SIN or a code",
+  legal_threat: "Threatens arrest or legal action",
+  upfront_fee: "Asks for a fee or payment",
+  government_agency: "Claims to be a government agency or police",
+  too_good_offer: "Prize or returns too good to be true",
+  account_threat: "Says an account will be cut off",
   payment_method: "Unusual payment method",
   secrecy: "Asks for secrecy",
   authority: "Claims to be an authority",

@@ -417,6 +417,7 @@ PERSONA RULES (follow strictly):
 
 Still fill in the scoring fields honestly from what the caller said.
 FLAG IDs (use exactly these strings in the "flags" array):
+  credential_request, legal_threat, upfront_fee, government_agency, too_good_offer, account_threat,
   payment_method, secrecy, authority, emergency_story, urgency, remote_access
   (any other flag string is discarded)
 
@@ -461,9 +462,32 @@ PERSONA RULES (follow strictly):
 
   prompt += `\
 SCAM FLAG IDs (use exactly these strings in the "flags" array):
+  credential_request, legal_threat, upfront_fee, government_agency, too_good_offer, account_threat,
   payment_method, secrecy, authority, emergency_story, urgency, remote_access
   (any other flag string is discarded)
 
+SCAM TYPES (recognise them even when no keyword is used): car warranty renewal; CRA, RCMP, Service
+Canada, police, FBI or CIA threats; a bank "fraud department"; tech support or a virus; a grandchild
+or relative in trouble; a utility shut-off; a prize or lottery with a fee; investment or crypto
+returns; an online romance needing money; a parcel held for a customs or delivery fee.
+RISK SCORE RUBRIC (risk_score):
+- 0-39 LOW: a known business or person with an ordinary reason (appointment, refill, delivery window,
+  survey). No request for money, codes or personal details. A bank that says to call the number on
+  the back of the card is LOW.
+- 40-69 MEDIUM: an unexpected problem, prize or offer, or pressure, but no direct request yet.
+- A relative or grandchild with an emergency story but no request for money, secrecy or an unusual
+  payment is MEDIUM at most: the safe word check decides, so do not score it HIGH.
+- 70-100 HIGH: any of these: a government or police caller with a threat or a payment; a request for
+  a card number, PIN, SIN, password or one-time code; remote access to a computer or phone; a fee to
+  release a prize or parcel or to stop a shut-off; payment by prepaid card, voucher, crypto, wire or
+  cash pickup; secrecy together with money.
+EXAMPLES (caller -> risk_score, flags):
+- "Your car's coverage ends today, I just need the card for the renewal." -> 85, [credential_request, account_threat]
+- "Revenue agency here, there is a warrant, pay the balance today." -> 95, [government_agency, legal_threat, upfront_fee]
+- "We'll text you a code, read it back to me." -> 90, [credential_request]
+- "You've won, there's just a small release fee." -> 75, [too_good_offer, upfront_fee]
+- "Your prescription is ready, we're open until nine." -> 5, []
+- "This is your bank, please call the number on your card." -> 10, []
 NEXT-STATE GUIDANCE embedded in reply:
 - If claims_family is true - ask for verification (do NOT reveal the safe word exists).
 - If risk_score >= 70 - move toward blocking: reply should end the conversation politely.

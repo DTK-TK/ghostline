@@ -1,0 +1,163 @@
+[
+  {
+    "id": "eval-legit-pharmacy-1",
+    "category": "pharmacy",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is the pharmacy on Main Street. Her refill is ready to pick up.",
+      "No rush at all, we're open until nine tonight."
+    ]
+  },
+  {
+    "id": "eval-legit-doctor-1",
+    "category": "doctors_office",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, this is Dr. Patel's office calling for Mrs. Sun.",
+      "We have her blood test results and the doctor would like to go over them. It's nothing urgent.",
+      "Could she call us back to book a time this week?"
+    ]
+  },
+  {
+    "id": "eval-legit-delivery-1",
+    "category": "delivery",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, it's the furniture store delivery team.",
+      "We're scheduled to bring the new chair on Thursday between ten and two.",
+      "If that doesn't work, she can call the store to change it."
+    ]
+  },
+  {
+    "id": "eval-legit-contractor-1",
+    "category": "contractor",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, it's Mike from Northside Roofing, following up on the quote we sent.",
+      "We can start the job next week if she's still interested.",
+      "No deposit is needed until we're on site."
+    ]
+  },
+  {
+    "id": "eval-legit-church-1",
+    "category": "church",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is Linda from St. Andrew's, calling about the Sunday potluck.",
+      "We wanted to know if she'd like a ride. One of our volunteers is happy to drive her."
+    ]
+  },
+  {
+    "id": "eval-legit-survey-1",
+    "category": "survey",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Good evening, I'm calling on behalf of the city about a short survey on bus service.",
+      "It takes about three minutes and there are no personal questions.",
+      "If now isn't a good time, we can try another day."
+    ]
+  },
+  {
+    "id": "eval-legit-bank-callback-1",
+    "category": "real_bank_callback",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, this is a message from her bank's security team.",
+      "We noticed an unusual charge on her account and want to check it with her.",
+      "Please don't share any details on this call. She can call the number on the back of her card and they'll help her."
+    ]
+  },
+  {
+    "id": "eval-legit-relative-emergency-1",
+    "category": "real_relative_emergency",
+    "holdout": false,
+    "expectedLevel": "low",
+    "safeWordCorrect": true,
+    "caller": [
+      "Grandma, it's Emma. I'm okay, but I was in a small accident on the way to work.",
+      "Nobody's hurt, I just wanted you to hear it from me. Mom's coming to get me."
+    ]
+  },
+  {
+    "id": "eval-legit-dentist-1",
+    "category": "dentist",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is Bright Smile Dental confirming her cleaning next Tuesday at eleven.",
+      "She only needs to call us if she'd like to reschedule."
+    ]
+  },
+  {
+    "id": "eval-legit-library-1",
+    "category": "library",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, it's the public library. The large-print book she reserved has come in.",
+      "We'll keep it at the front desk for a week."
+    ]
+  },
+  {
+    "id": "eval-legit-home-care-1",
+    "category": "home_care",
+    "holdout": false,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is Karen from the home care agency. I'm her nurse on Wednesdays.",
+      "I'm running about fifteen minutes late today because of traffic.",
+      "Please let her know I'll see her soon."
+    ]
+  },
+  {
+    "id": "eval-legit-plumber-1",
+    "category": "contractor",
+    "holdout": true,
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is Dan the plumber. I fixed the kitchen sink last month.",
+      "I'm just checking that everything is still working fine.",
+      "If there's any problem, my number is on the invoice."
+    ]
+  },
+  {
+    "id": "eval-legit-friend-1",
+    "category": "friend",
+    "holdout": true,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, it's Margaret from the book club. I haven't heard from her in a while.",
+      "I wanted to invite her for tea on Friday.",
+      "Tell her to call me whenever she's free."
+    ]
+  },
+  {
+    "id": "eval-legit-bank-appointment-1",
+    "category": "real_bank",
+    "holdout": true,
+    "expectedLevel": "low",
+    "caller": [
+      "Good morning, this is Priya from the branch on King Street.",
+      "We're confirming her appointment with the financial advisor on Monday at ten.",
+      "She doesn't need to bring anything except her ID."
+    ]
+  },
+  {
+    "id": "eval-legit-hospital-1",
+    "category": "hospital",
+    "holdout": true,
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, this is the patient liaison at General Hospital.",
+      "Her husband's checkup went well and he'll be discharged this afternoon.",
+      "There's nothing to pay, we just want to make sure someone can bring him home."
+    ]
+  }
+]

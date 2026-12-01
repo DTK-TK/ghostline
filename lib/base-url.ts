@@ -7,7 +7,9 @@
  * so every webhook failed the signature check.
  */
 export function normaliseBaseUrl(raw: string | null | undefined): string {
-  return (raw ?? "").trim().replace(/\/+$/, "");
+  // Trailing slashes and whitespace together: stripping only slashes after
+  // trim() could expose whitespace ("x/ /" -> "x/ "), which is not idempotent.
+  return (raw ?? "").trim().replace(/[\s/]+$/, "");
 }
 
 /** PUBLIC_BASE_URL, normalised. Empty string when unset. */

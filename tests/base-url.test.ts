@@ -26,6 +26,16 @@ describe("normaliseBaseUrl (audit fix #7)", () => {
     expect(publicBaseUrl({})).toBe("");
   });
 
+  it.each([
+    ["a/ /", "a"],
+    ["https://x.example/ /", "https://x.example"],
+    [" /\t/", ""],
+    ["https://x.example/// ", "https://x.example"],
+  ])("strips mixed trailing slashes and whitespace: %j -> %j", (raw, out) => {
+    expect(normaliseBaseUrl(raw)).toBe(out);
+    expect(normaliseBaseUrl(out)).toBe(out);
+  });
+
   it("property: never ends with a slash and is idempotent", () => {
     fc.assert(
       fc.property(fc.string(), (s) => {

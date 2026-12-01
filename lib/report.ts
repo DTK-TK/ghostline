@@ -125,7 +125,11 @@ function guessScamType(call: CallRow, flags: string[]): string {
   if (identity.match(/police|rcmp|sheriff|court|marshal|officer/)) return "law enforcement impersonation";
   if (identity.match(/microsoft|apple|google|tech support|helpdesk/)) return "tech support scam";
   if (identity.match(/bank|visa|mastercard|credit union/)) return "bank / card fraud";
+  if (flags.includes("government_agency") || flags.includes("legal_threat")) return "government / police impersonation";
+  if (flags.includes("credential_request")) return "card, PIN or code request";
+  if (flags.includes("too_good_offer")) return "prize or investment scam";
   if (flags.includes("remote_access")) return "remote access scam";
+  if (flags.includes("upfront_fee")) return "upfront fee scam";
   if (flags.includes("payment_method")) return "payment / gift card scam";
   if (flags.includes("emergency_story")) return "emergency story scam";
   return "suspicious call";

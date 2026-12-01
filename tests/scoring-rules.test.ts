@@ -1,14 +1,21 @@
 import fc from "fast-check";
 import { describe, it, expect } from "vitest";
-import { scoreRules } from "@/lib/scoring/rules";
+import { readFileSync } from "node:fs";
+import { RULES, scoreRules } from "@/lib/scoring/rules";
 
 const POINTS: Record<string, number> = {
+  credential_request: 70,
+  remote_access: 50,
   payment_method: 40,
+  legal_threat: 40,
+  upfront_fee: 40,
   secrecy: 30,
+  government_agency: 30,
   authority: 30,
+  too_good_offer: 30,
   emergency_story: 25,
+  account_threat: 25,
   urgency: 20,
-  remote_access: 30,
 };
 
 // Example signals from scam-rules.md. Bare "wire" and "courier" need money context (R3).
@@ -25,10 +32,22 @@ const SIGNALS: Record<string, string[]> = {
     "someone will pick it up",
   ],
   secrecy: ["don't tell mom", "don't tell dad", "keep this between us", "don't call anyone"],
-  authority: ["bank", "CRA", "police", "RCMP", "lawyer", "court", "Microsoft support"],
+  authority: ["bank", "lawyer", "court", "Microsoft support", "the fraud department", "card services"],
+  government_agency: ["CRA", "police", "RCMP", "CIA", "FBI", "Service Canada", "Officer Daniels speaking"],
   emergency_story: ["jail", "arrested", "bail", "accident", "hospital", "kidnapped"],
-  urgency: ["right now", "tonight", "immediately", "before it's too late"],
-  remote_access: ["install", "AnyDesk", "TeamViewer", "give me the code"],
+  urgency: ["right now", "tonight", "immediately", "before it's too late", "within the next hour", "don't hang up"],
+  remote_access: ["install this app", "AnyDesk", "TeamViewer", "give me the code", "let me see your screen"],
+  credential_request: [
+    "read me the card number",
+    "confirm your PIN",
+    "I need the one-time code",
+    "tell me your social insurance number",
+    "I sent you a code, read it back to me",
+  ],
+  legal_threat: ["there is a warrant", "you face arrest", "a lawsuit", "a summons", "we will take legal action"],
+  upfront_fee: ["there is a processing fee", "pay it over the phone", "settle the balance", "it has to be paid"],
+  too_good_offer: ["you've won", "the lottery", "guaranteed returns"],
+  account_threat: ["your account is suspended", "your power will be disconnected", "this is your final notice"],
 };
 
 describe("scoreRules", () => {
@@ -95,6 +114,55 @@ describe("scoreRules", () => {
   ])("legitimate speech stays below MEDIUM: %s", (text) => {
     expect(scoreRules([text]).score).toBeLessThan(40);
   });
+  describe("detection-eval rules", () => {
+    it("weights in the code match the scam-rules.md table", () => {
+      const md = readFileSync(".kiro/steering/scam-rules.md", "utf8");
+      const table = Object.fromEntries(
+        [...md.matchAll(/^\| (\w+) \|[^|]*\| (\d+) \|$/gm)].map((m) => [m[1]!, Number(m[2])]),
+      );
+      for (const r of RULES) expect(table[r.id], r.id).toBe(r.points);
+      for (const r of RULES) expect(POINTS[r.id], r.id).toBe(r.points);
+    });
+
+    it("agency names are whole words", () => {
+      for (const text of ["a special offer", "a social visit", "the Cianci family", "graphic design", "cranberry juice"]) {
+        expect(scoreRules([text]).flags, text).not.toContain("government_agency");
+      }
+    });
+
+    it("an officer title needs a capitalised name", () => {
+      expect(scoreRules(["our agent can collect it"]).flags).not.toContain("government_agency");
+      expect(scoreRules(["the loan officer will call"]).flags).not.toContain("government_agency");
+      expect(scoreRules(["This is Constable Ray"]).flags).toContain("government_agency");
+    });
+
+    it("a bank that sends people to the number on their card is not a credential request", () => {
+      const r = scoreRules([
+        "Please don't share any details on this call.",
+        "Call the number on the back of your card and they'll help you.",
+      ]);
+      expect(r.flags).not.toContain("credential_request");
+      expect(r.score).toBeLessThan(40);
+    });
+
+    it("a contractor who installs things is not remote access", () => {
+      for (const text of ["We will install the new furnace on Monday.", "The installer is booked for Thursday."]) {
+        expect(scoreRules([text]).flags, text).not.toContain("remote_access");
+      }
+    });
+
+    it("a credential request alone is HIGH, the strongest single rule", () => {
+      expect(scoreRules(["Can you confirm the card number for me?"]).score).toBeGreaterThanOrEqual(70);
+      expect(Math.max(...RULES.map((r) => r.points))).toBe(70);
+    });
+
+    it("an agency, a threat and a payment together are HIGH", () => {
+      const r = scoreRules(["This is the Canada Revenue Agency.", "A warrant is out.", "It has to be paid today."]);
+      expect(r.flags).toEqual(expect.arrayContaining(["government_agency", "legal_threat", "upfront_fee"]));
+      expect(r.score).toBeGreaterThanOrEqual(70);
+    });
+  });
+
   describe("matches (quotes)", () => {
     it("quote is the caller utterance containing the matched phrase", () => {
       const turns = ["Hello, this is Pat.", "You must buy a gift card for me"];

@@ -3,6 +3,12 @@
  * Matches the flag table in scam-rules.md.
  */
 export const KNOWN_FLAG_IDS = [
+  "credential_request",
+  "legal_threat",
+  "upfront_fee",
+  "government_agency",
+  "too_good_offer",
+  "account_threat",
   "payment_method",
   "secrecy",
   "authority",
