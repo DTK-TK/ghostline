@@ -5,7 +5,9 @@
  *
  * sendAlerts() is at-most-once: it inserts the alert_sent row first (unique
  * index call_events_alert_once) and sends the SMS only if the insert
- * succeeded, so it is safe to call more than once per call.
+ * succeeded, so it is safe to call more than once per call. The row records
+ * the result ("sent" or "failed"); a failed send may be retried once by a later
+ * trigger (audit fix #14).
  *
  * Two messages per call (both idempotent, keyed by channel + recipient):
  *
@@ -24,6 +26,7 @@ import {
   getAlertRecipients,
   getHousehold,
   claimAlertEvent,
+  setAlertStatus,
   getCallbackTargets,
 } from "@/lib/db";
 import { maskPhone } from "@/lib/phone";
@@ -182,27 +185,32 @@ export async function sendAlerts(context: AlertContext): Promise<void> {
     : null;
 
   for (const member of recipients) {
-    try {
-      await sendOnce(telephony, context, member, "risk", alertBody);
-      // Money-move checklist (only when a payment method was mentioned).
-      if (checklistBody) {
-        await sendOnce(telephony, context, member, "checklist", checklistBody);
+    // The two messages are independent: one failing must not skip the other,
+    // and one recipient failing must not stop the others. Log nothing sensitive.
+    const messages: Array<["risk" | "checklist", string]> = [["risk", alertBody]];
+    if (checklistBody) messages.push(["checklist", checklistBody]);
+    for (const [alertType, body] of messages) {
+      try {
+        await sendOnce(telephony, context, member, alertType, body);
+      } catch (err) {
+        console.error(
+          "[alerts] recipient failed:",
+          maskPhone(member.phone),
+          alertType,
+          err instanceof Error ? err.name : "error",
+        );
       }
-    } catch (err) {
-      // One recipient failing must not stop the others. Log nothing sensitive.
-      console.error(
-        "[alerts] recipient failed:",
-        maskPhone(member.phone),
-        err instanceof Error ? err.name : "error",
-      );
     }
   }
 }
-
 /**
- * Claim the alert (insert alert_sent), then send the SMS only if the claim
- * succeeded. A claim that already exists means it was sent before: skip.
- * A failed send is not retried.
+ * Claim the alert (insert alert_sent as "sending"), then send the SMS only if
+ * the claim succeeded, and record the result (audit fix #14):
+ *   sent    the SMS was handed to the provider
+ *   failed  the provider threw. The row stays, marked "failed", and the next
+ *           trigger (another HIGH turn, the end of the call) may claim it for
+ *           one retry. A second failure is final.
+ * A claim that already exists as sending or sent means: skip.
  */
 async function sendOnce(
   telephony: ReturnType<typeof getTelephony>,
@@ -221,8 +229,30 @@ async function sendOnce(
       recipient_id: member.id,
       alert_type: alertType,
       level: context.level,
+      status: "sending",
+      attempts: 1,
     },
   });
   if (!claimed) return;
-  await telephony.sendSms(member.phone, body);
+  try {
+    await telephony.sendSms(member.phone, body);
+  } catch (err) {
+    await recordStatus(context.call.id, alertType, member.id, "failed");
+    throw err;
+  }
+  await recordStatus(context.call.id, alertType, member.id, "sent");
+}
+
+/** Best effort: a status that cannot be written must not undo or repeat a send. */
+async function recordStatus(
+  callId: string,
+  alertType: "risk" | "checklist",
+  recipientId: string,
+  status: "sent" | "failed",
+): Promise<void> {
+  try {
+    await setAlertStatus(callId, alertType, recipientId, status);
+  } catch (err) {
+    console.error("[alerts] could not record alert status:", status, err instanceof Error ? err.name : "error");
+  }
 }

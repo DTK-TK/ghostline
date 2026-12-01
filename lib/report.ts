@@ -189,6 +189,11 @@ export async function buildAndStoreReport(
     // A concurrent or repeated build lost the race on the UNIQUE(call_id)
     // index: the report already exists, so return it.
     if (isUniqueViolation(err)) {
+      // A rebuild must still win over the other copy (audit fix #5: the denial
+      // report and the final rebuild can now run at the same time).
+      if (opts.rebuild) {
+        return updateFraudReport(callId, { report: report as Record<string, unknown> });
+      }
       const winner = await getFraudReport(callId);
       if (winner) return winner;
     }

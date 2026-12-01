@@ -40,6 +40,7 @@ vi.mock("@/lib/db", () => ({
   updateCall: async (_sid: string, patch: Record<string, unknown>) => {
     mem.call = { ...mem.call, ...patch };
   },
+  setAlertStatus: async () => undefined,
   claimAlertEvent: async (e: { call_id: string; payload: Record<string, string> }) => {
     const key = `${e.call_id}|${e.payload.alert_type}|${e.payload.recipient_id}`;
     if (mem.claims.has(key)) return false;

@@ -15,6 +15,7 @@
 import { getAI, AIUnavailableError } from "@/lib/providers";
 import type { AITurnResponse, ConversationTurn, PersonaContext } from "@/lib/providers";
 import { z } from "zod";
+import { AI_HARD_LIMIT_MS, withTimeout } from "@/lib/deadline";
 
 // ---------------------------------------------------------------------------
 // Re-export schema under the legacy name so callers still validate the same way
@@ -73,5 +74,11 @@ export async function callGemini(
   } catch (err) {
     throw err instanceof AIUnavailableError ? err : new AIUnavailableError(err);
   }
-  return provider.generateTurn(history, latestSpeech, context);
+  // The provider aborts its request at 4 s; this is the hard stop if it does not
+  // (a hung SDK call must not hold the webhook). Either way: rules-only fallback.
+  try {
+    return await withTimeout(provider.generateTurn(history, latestSpeech, context), AI_HARD_LIMIT_MS, "ai");
+  } catch (err) {
+    throw err instanceof AIUnavailableError ? err : new AIUnavailableError(err);
+  }
 }

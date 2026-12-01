@@ -216,6 +216,12 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   its own message.
   - _Proof: `tests/audit-08-live-follow.test.ts` (switch rules, countdown helpers, 429 body)._
   - _MVP, audit fix #8b: a refused run did nothing visible, and a new run showed the old call until a poll caught up._
+- [x] **29. Audit fix #34: the production startup guard also requires `TWILIO_ACCOUNT_SID`, `TWILIO_PHONE_NUMBER`
+  and `NEXT_PUBLIC_SUPABASE_URL`.** They join `REQUIRED_PRODUCTION_ENV` in `lib/providers/assert.ts`, so a
+  production deploy that lacks one fails at startup naming the variable (never its value), instead of failing on
+  the first SMS or database call.
+  - _Proof: `tests/providers.test.ts` (each required name throws when missing or blank; the three new names are pinned in `tests/audit-34-startup-guard.test.ts`)._
+  - _MVP, audit fix #34: a missing Twilio account SID, number or Supabase URL was only found at the first use._
 ---
 
 ## Deferred (post-hackathon)

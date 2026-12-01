@@ -25,6 +25,8 @@ import type { CallEventRow, CallOutcome, CallRow, CallState, HouseholdRow, RiskL
 import { enterHighRisk } from "@/lib/time-waster";
 import { getTelephony } from "@/lib/providers";
 import { alertCall } from "@/lib/alert-call";
+import { deferWork } from "@/lib/defer";
+import { CALLBACK_START_TIMEOUT_MS, withTimeout } from "@/lib/deadline";
 import { buildAndStoreReport } from "@/lib/report";
 import { maskPhone } from "@/lib/phone";
 import { normaliseBaseUrl } from "@/lib/base-url";
@@ -178,7 +180,14 @@ export async function startCallback(args: {
   });
 
   try {
-    await getTelephony().startCallbackCall(targetPhone, call.call_sid, name);
+    // A slow Twilio REST call must not hold the caller or the webhook (audit fix #5).
+    // When it times out the family member may still get the call, but its answer
+    // is not awaited: no_answer is recorded and the caller gets the safe word challenge.
+    await withTimeout(
+      getTelephony().startCallbackCall(targetPhone, call.call_sid, name),
+      CALLBACK_START_TIMEOUT_MS,
+      "callback call",
+    );
   } catch (err) {
     console.error(
       "[callback] could not start the callback call:",
@@ -345,7 +354,7 @@ export async function recordCallbackResult(
   // A denial is alerted at once, only here: this point is reached once per
   // call because the first result wins above.
   if (outcome === "denied") {
-    await alertOnDenial(call);
+    await deferWork("denial alert and report", () => alertOnDenial(call));
   }
 
   return { recorded: true, call, level: combined.level, score: combined.score, state };

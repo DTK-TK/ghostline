@@ -6,13 +6,17 @@
  * waits for one digit, which goes to /api/voice/callback-result.
  *
  * Query: originalCallSid (the screening call), claimedName (sanitised in lib).
- * Signature validated; any error returns a plain hangup.
+ * Signature validated; any error or an 8 second deadline (audit fix #5)
+ * returns a plain hangup.
  */
 import { validateTwilioRequest, twimlResponse } from "@/lib/twilio-validate";
 import { hangupTwiml } from "@/lib/twiml";
 import { buildCallbackPrompt } from "@/lib/callback";
+import { answerWithin } from "@/lib/deadline";
 
 export const runtime = "nodejs";
+// after() work (alerts, report) may run past the reply, up to this many seconds (audit fix #5).
+export const maxDuration = 30;
 
 export async function POST(req: Request): Promise<Response> {
   try {
@@ -22,13 +26,19 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const query = new URL(req.url).searchParams;
-    const xml = await buildCallbackPrompt({
-      originalCallSid: query.get("originalCallSid") ?? "",
-      claimedName: query.get("claimedName"),
-      baseUrl: process.env.PUBLIC_BASE_URL ?? "",
-    });
-    return twimlResponse(xml);
+    return await answerWithin(
+      async () => {
+        const query = new URL(req.url).searchParams;
+        const xml = await buildCallbackPrompt({
+          originalCallSid: query.get("originalCallSid") ?? "",
+          claimedName: query.get("claimedName"),
+          baseUrl: process.env.PUBLIC_BASE_URL ?? "",
+        });
+        return twimlResponse(xml);
+      },
+      () => twimlResponse(hangupTwiml()),
+      "voice callback",
+    );
   } catch {
     return twimlResponse(hangupTwiml());
   }

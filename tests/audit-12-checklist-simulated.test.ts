@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
   getAlertRecipients: async () => [{ id: "m1", name: "Alex", phone: "+15550100001" }],
   getCallbackTargets: async () => [{ id: "m1", name: "Alex", phone: "+15550100001" }],
   claimAlertEvent: async () => true,
+  setAlertStatus: async () => undefined,
 }));
 
 import { buildChecklistSms, sendAlerts, type AlertContext } from "@/lib/alerts";

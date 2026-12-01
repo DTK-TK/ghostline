@@ -41,7 +41,13 @@ function describe(e: CallEventRow): string | null {
     }
     case "alert_sent": {
       const to = str(p["recipient"]);
-      return `Alert sent by ${p["channel"] === "call" ? "phone call" : "text message"}${to ? ` to ${to}` : ""}`;
+      const how = p["channel"] === "call" ? "phone call" : "text message";
+      const where = to ? ` to ${to}` : "";
+      // Audit fix #14: say what really happened. Rows without a status (older
+      // calls) were written only after a send, so they read as sent.
+      if (p["status"] === "failed") return `Alert could not be sent by ${how}${where}`;
+      if (p["status"] === "sending") return `Sending alert by ${how}${where}`;
+      return `Alert sent by ${how}${where}`;
     }
     default:
       return null;

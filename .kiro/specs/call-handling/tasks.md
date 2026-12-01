@@ -88,6 +88,24 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   a hang-up, or with the leave-a-message reply when the senior did not pick up.
   - _Proof: `tests/audit-29-31-dial.test.ts`._
   - _MVP, audit fix #31: trusted and verified calls had no ended_at, so /live showed them active for 15 minutes._
+- [x] **17. Audit fix #5: every voice webhook answers Twilio in under 10 seconds.** Read
+  `node_modules/next/dist/docs/01-app/03-api-reference/04-functions/after.md` first (AGENTS.md): `after()` works in
+  Route Handlers, runs for the route's `maxDuration`, and throws outside a request scope.
+  - `lib/defer.ts` `deferWork()` runs alert sending and report building through `after()` (turn engine alerts,
+    the denial alert and report, and `finalizeCall`); outside a request scope it runs inline, so scripts and unit
+    tests still see finished work. A failure is logged by name only.
+  - `lib/deadline.ts`: Gemini 4 s (`GEMINI_TIMEOUT_MS`, hard stop 4.3 s in `callGemini`), callback REST call 2.5 s
+    (`CALLBACK_START_TIMEOUT_MS`, raced in `startCallback`; the Twilio client also has a 5 s request timeout), and
+    an 8 s turn deadline (`VOICE_DEADLINE_MS`) on all seven `/api/voice/*` routes through `answerWithin()`.
+    Past it the caller gets the leave-a-message reply (`errorFallbackTwiml`), the family-member legs get a
+    hang-up, and the status webhook returns 500 so Twilio retries (`handleCallStatus` is safe to repeat).
+  - `export const maxDuration = 30` on the voice routes, the simulator step route and the dev phone turn route.
+  - A report rebuild now wins a race with the denial report (unique violation falls back to an update).
+  - Measured with `PERF_TURN=1 npx vitest run tests/perf-process-turn.test.ts` (mock AI, real bcrypt cost 12):
+    `processTurn` about 310 ms for an ordinary line (one safe word compare from #23, about 290 ms each), about
+    570 ms when the line starts with a lead-in such as "it's" (two compares), 0 ms for silence.
+  - _Proof: `tests/audit-05-deadlines.test.ts` (Gemini, the callback call and the alert SMS all hang; replies in about 4.3 s, about 6.8 s at worst, under 8 s; a hung database gets the fallback at exactly 8 s on every route); `tests/audit-39-gemini.test.ts`; `tests/perf-process-turn.test.ts`._
+  - _MVP, audit fix #5: a slow Gemini, SMS or Twilio REST call could push a webhook past 10 s and the caller heard an error._
 ---
 
 ## Deferred (post-hackathon)

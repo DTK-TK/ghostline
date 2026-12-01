@@ -21,6 +21,8 @@ import { timeWastedView } from "@/lib/time-waster";
 import { maskPhone } from "@/lib/phone";
 
 export const runtime = "nodejs";
+// after() work (alerts, report) may run past the reply, up to this many seconds (audit fix #5).
+export const maxDuration = 30;
 
 export async function POST(req: Request): Promise<Response> {
   if (!devToolsEnabled()) return devToolsNotFound();

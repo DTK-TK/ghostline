@@ -10,6 +10,9 @@ const store = vi.hoisted(() => ({
   report: null as Record<string, any> | null,
   creates: 0,
   updates: 0,
+  /** Another writer (the denial report) wins the insert between our read and our write. */
+  race: false,
+  reads: 0,
 }));
 
 vi.mock("@/lib/db", async () => {
@@ -21,8 +24,22 @@ vi.mock("@/lib/db", async () => {
     },
     getCallById: async () => (store.call ? { ...store.call } : null),
     getCallEvents: async () => store.events.slice(),
-    getFraudReport: async () => (store.report ? { ...store.report } : null),
+    getFraudReport: async () => {
+      store.reads++;
+      // In the race, our first read sees nothing.
+      if (store.race && store.reads === 1) return null;
+      return store.report ? { ...store.report } : null;
+    },
     createFraudReport: async (i: Record<string, any>) => {
+      if (store.race) {
+        store.report = {
+          id: "11111111-1111-4111-8111-111111111111",
+          created_at: "2026-01-01T00:00:00.000Z",
+          call_id: i.call_id,
+          report: { transcript: [{ speaker: "caller", text: "mid-call copy" }] },
+        };
+        throw Object.assign(new Error("duplicate"), { code: "23505" });
+      }
       store.creates++;
       store.report = { id: "11111111-1111-4111-8111-111111111111", created_at: "2026-01-01T00:00:00.000Z", ...i };
       return { ...store.report };
@@ -54,6 +71,8 @@ const line = (speaker: string, text: string, n: number) => ({
 beforeEach(() => {
   store.creates = 0;
   store.updates = 0;
+  store.race = false;
+  store.reads = 0;
   store.report = null;
   store.call = {
     id: "c1",
@@ -101,6 +120,23 @@ describe("buildAndStoreReport", () => {
     await buildAndStoreReport("c1", { rebuild: true });
     expect(store.creates).toBe(1);
     expect(store.updates).toBe(0);
+  });
+});
+
+describe("a rebuild that loses the insert race to the denial report still wins", () => {
+  it("falls back to an update with the final transcript", async () => {
+    store.race = true;
+    const row = await buildAndStoreReport("c1", { rebuild: true });
+    expect(store.updates).toBe(1);
+    expect(texts()).toEqual(["Pay with gift cards", "Oh my, my glasses"]);
+    expect(row.id).toBe("11111111-1111-4111-8111-111111111111");
+  });
+
+  it("a plain build that loses the race returns the winner and changes nothing", async () => {
+    store.race = true;
+    const row = await buildAndStoreReport("c1");
+    expect(store.updates).toBe(0);
+    expect(JSON.stringify(row.report)).toContain("mid-call copy");
   });
 });
 

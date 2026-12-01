@@ -20,6 +20,16 @@ import { extractAmount, extractPaymentMethod } from "@/lib/extract-evidence";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
 import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
 import { ENTRY_LINE, GRANDMOTHER_LINES } from "@/lib/time-waster";
+import { GEMINI_TIMEOUT_MS, TimeoutError } from "@/lib/deadline";
+
+/** Output tokens for one turn. The JSON is about 150 tokens; this leaves room. */
+export const GEMINI_MAX_OUTPUT_TOKENS = 1024;
+/**
+ * gemini-2.5-flash "thinks" by default and thinking tokens count against
+ * maxOutputTokens, which cut the JSON off. 0 turns thinking off: this is a
+ * short, scripted classification, and the answer must come back fast.
+ */
+export const GEMINI_THINKING_BUDGET = 0;
 
 // ---------------------------------------------------------------------------
 // Shared schema (from conversation-and-scoring spec)
@@ -72,15 +82,64 @@ export interface AIProvider {
 // Error type
 // ---------------------------------------------------------------------------
 
+/** A failure whose message is safe to log: it names the problem, never the data. */
+export class AIFailure extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AIFailure";
+  }
+}
+
+/**
+ * A short reason for logs. Provider and parser errors can quote the model's
+ * output (JSON.parse does), and that output can echo what the caller said, so
+ * the text of an unknown error is never used (audit fix #39).
+ */
+export function describeAIFailure(cause: unknown): string {
+  if (cause instanceof AIFailure) return cause.message;
+  if (typeof cause === "string") return cause; // written in our own code
+  if (cause instanceof TimeoutError) return "timeout";
+  if (cause instanceof Error) {
+    if (cause.name === "AbortError" || cause.name === "TimeoutError") return "timeout";
+    if (cause instanceof SyntaxError) return "invalid JSON";
+    if (cause instanceof z.ZodError) return "response failed validation";
+    const status = (cause as { status?: unknown }).status;
+    return typeof status === "number" ? `${cause.name} HTTP ${status}` : `${cause.name} from provider`;
+  }
+  return "unknown error";
+}
+
 export class AIUnavailableError extends Error {
+  /** Why, in words that are safe to log. */
+  readonly reason: string;
   constructor(cause: unknown) {
-    const msg = cause instanceof Error ? cause.message : String(cause);
-    super(`AI unavailable: ${msg}`);
+    const reason = describeAIFailure(cause);
+    super(`AI unavailable: ${reason}`);
     this.name = "AIUnavailableError";
+    this.reason = reason;
     this.cause = cause;
   }
 }
 
+/**
+ * Parse and validate the model's JSON. A response cut off by the token limit,
+ * or one that is not valid JSON or the wrong shape, is a failure with a safe
+ * reason (the caller falls back to rules-only scoring).
+ */
+export function parseTurnResponse(raw: string | undefined | null, finishReason?: string | null): AITurnResponse {
+  const truncated = typeof finishReason === "string" && /^(MAX_TOKENS|length)$/.test(finishReason);
+  if (!raw) throw new AIFailure(truncated ? "response truncated (output limit)" : "empty response");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new AIFailure(truncated ? "response truncated (output limit)" : "invalid JSON");
+  }
+  const result = AITurnResponseSchema.safeParse(parsed);
+  if (!result.success) throw new AIFailure("response failed validation");
+  if (truncated) throw new AIFailure("response truncated (output limit)");
+  return result.data;
+}
 // ---------------------------------------------------------------------------
 // Gemini implementation (production)
 // ---------------------------------------------------------------------------
@@ -111,16 +170,14 @@ export class GeminiAI implements AIProvider {
           systemInstruction: systemPrompt,
           responseMimeType: "application/json",
           temperature: 0.2,
-          maxOutputTokens: 512,
-          abortSignal: AbortSignal.timeout(6000),
+          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+          thinkingConfig: { thinkingBudget: GEMINI_THINKING_BUDGET },
+          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
         },
       });
 
-      const raw = response.text;
-      if (!raw) throw new Error("Empty response from Gemini");
-
-      const parsed: unknown = JSON.parse(raw);
-      return AITurnResponseSchema.parse(parsed);
+      // A response cut off by the output limit is a failure, not a partial answer.
+      return parseTurnResponse(response.text, response.candidates?.[0]?.finishReason);
     } catch (err) {
       throw new AIUnavailableError(err);
     }
@@ -160,22 +217,18 @@ export class OllamaAI implements AIProvider {
             { role: "user", content: userMessage },
           ],
           temperature: 0.2,
-          max_tokens: 512,
+          max_tokens: GEMINI_MAX_OUTPUT_TOKENS,
           response_format: { type: "json_object" },
         }),
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       });
 
       if (!response.ok) {
-        throw new Error(`Ollama HTTP ${response.status}: ${response.statusText}`);
+        throw new AIFailure(`Ollama HTTP ${response.status}`);
       }
 
       const data = await response.json();
-      const raw = data.choices?.[0]?.message?.content;
-      if (!raw) throw new Error("Empty response from Ollama");
-
-      const parsed: unknown = JSON.parse(raw);
-      return AITurnResponseSchema.parse(parsed);
+      return parseTurnResponse(data.choices?.[0]?.message?.content, data.choices?.[0]?.finish_reason);
     } catch (err) {
       throw new AIUnavailableError(err);
     }

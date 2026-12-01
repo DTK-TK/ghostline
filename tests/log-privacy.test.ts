@@ -33,6 +33,7 @@ vi.mock("@/lib/db", () => ({
   },
   getCallEvents: async () => [],
   claimAlertEvent: async () => true,
+  setAlertStatus: async () => undefined,
   getFraudReport: async () => null,
   createFraudReport: async (r: { call_id: string; report: unknown }) => ({
     id: "r1",

@@ -38,6 +38,7 @@ import { combineScores, creditsFromEvents, scoreToLevel } from "@/lib/scoring/co
 import { validateReply } from "@/lib/scoring/reply-guard";
 import { filterKnownFlags } from "@/lib/scoring/known-flags";
 import { alertCall } from "@/lib/alert-call";
+import { deferWork } from "@/lib/defer";
 import { extractAmount, extractPaymentMethod, nonEmpty } from "@/lib/extract-evidence";
 import { checkSafeWord } from "@/lib/safe-word";
 import { startCallback, HOLD_REPLY } from "@/lib/callback";
@@ -283,7 +284,8 @@ async function handleSafeWordAttempt(args: {
     ...(attemptPayment ? { payment_method: attemptPayment } : {}),
     ...(attemptAmount ? { requested_amount: attemptAmount } : {}),
   });
-  if (combined.level === "high") await alertCall(call.id);
+  // After the response (audit fix #5): sending SMS must not hold the webhook.
+  if (combined.level === "high") await deferWork("alert", () => alertCall(call.id));
 
   const callerTurns = events.filter(
     (e) =>
@@ -607,13 +609,13 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
   // HIGH goes out now. MEDIUM goes out on the transition into "completed"
   // (message taken). Repeats are harmless: sending is once per recipient.
   if (combined.level === "high") {
-    await alertCall(call.id);
+    await deferWork("alert", () => alertCall(call.id));
   } else if (
     nextState === "completed" &&
     currentState !== "completed" &&
     combined.level === "medium"
   ) {
-    await alertCall(call.id, { messageTaken: true });
+    await deferWork("alert", () => alertCall(call.id, { messageTaken: true }));
   }
   // 11. Build reply.
   // A family claim awaiting the safe word always gets the fixed challenge

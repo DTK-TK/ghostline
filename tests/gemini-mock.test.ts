@@ -49,7 +49,7 @@ describe("Gemini mock helper", () => {
 
   it("raises AIUnavailableError when the response is slower than the abort signal", async () => {
     gemini.respondSlowly();
-    // Shorten the provider's 6 s timeout so the test stays fast.
+    // Shorten the provider's 4 s timeout so the test stays fast.
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
       const c = new AbortController();
       setTimeout(() => c.abort(), 20);

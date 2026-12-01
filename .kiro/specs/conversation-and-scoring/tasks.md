@@ -178,6 +178,15 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   goes once to the rules scoring and once to the AI prompt.
   - _Proof: `tests/audit-16-duplicate-line.test.ts`._
   - _MVP, audit fix #16: the duplicate line double-counted rules matches and padded the Gemini prompt._
+- [x] **19. Audit fix #39: Gemini gets no thinking budget, room for the whole JSON, and a 4 s limit.**
+  `GeminiAI` sends `thinkingConfig.thinkingBudget = 0`, `maxOutputTokens = 1024` (was 512, which thinking tokens
+  could use up and cut the JSON off) and `AbortSignal.timeout(4000)` (was 6000). A response whose finish reason is
+  `MAX_TOKENS`, or that is empty, not JSON, or the wrong shape, is an `AIUnavailableError`, so the engine falls back
+  to rules-only scoring. The error carries a fixed reason ("response truncated (output limit)", "invalid JSON", ...)
+  and never the model's text (`JSON.parse` messages quote it, and it can echo the caller), so the log line has no
+  caller words. `callGemini` also stops waiting at 4.3 s if the SDK ignores the abort signal.
+  - _Proof: `tests/audit-39-gemini.test.ts`; `tests/scoring-ai.test.ts` expects 4000._
+  - _MVP, audit fix #39: a cut-off JSON reply looked like an outage, and its log line could quote the caller._
 ---
 
 ## Deferred (post-hackathon)

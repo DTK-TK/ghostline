@@ -138,7 +138,7 @@ describe("GeminiAI request config and failure handling", () => {
         () => null,
         (e: unknown) => e,
       );
-      expect(timeoutSpy).toHaveBeenCalledWith(6000);
+      expect(timeoutSpy).toHaveBeenCalledWith(4000);
       controller.abort();
       expect(await result).toBeInstanceOf(AIUnavailableError);
     } finally {

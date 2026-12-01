@@ -79,6 +79,7 @@ vi.mock("@/lib/db", async () => {
       return r ? { ...r } : null;
     },
     // Mirrors the unique index call_events_alert_once.
+    setAlertStatus: async () => undefined,
     claimAlertEvent: async (e: Record<string, any>) => {
       const dup = mem.events.some(
         (x) =>

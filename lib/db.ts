@@ -193,6 +193,8 @@ export const CallEventPayloadSchema = z.discriminatedUnion("type", [
     level: RiskLevelSchema.optional(),
     recipient_id: z.string().optional(),
     status: z.enum(["sending", "sent", "failed"]).optional(),
+    /** Send attempts so far: 1 at the claim, 2 after the one allowed retry. */
+    attempts: z.number().int().min(1).max(2).optional(),
   }),
 ]);
 
@@ -555,20 +557,73 @@ export async function appendEvent(insert: CallEventInsert): Promise<CallEventRow
   return CallEventSchema.parse(data);
 }
 
+export type AlertStatus = "sending" | "sent" | "failed";
+
 /**
- * Claim an alert_sent row. Returns true when the row was inserted, false when
- * the unique index call_events_alert_once says it already exists (23505).
- * Any other error is thrown.
+ * Claim an alert_sent row (audit fix #14). The row is written as "sending"
+ * before the SMS goes out. Returns true when this caller now owns the send:
+ *   - the row was inserted, or
+ *   - the row exists with status "failed" after one attempt, and this caller
+ *     took it over for the one allowed retry (attempts 1 -> 2).
+ * Returns false when the alert is sending, sent, or already failed twice
+ * (unique index call_events_alert_once: 23505). Any other error is thrown.
  */
 export async function claimAlertEvent(insert: CallEventInsert): Promise<boolean> {
   const validated = CallEventInsertSchema.parse(insert);
   CallEventPayloadSchema.parse({ type: validated.type, ...validated.payload });
   const { error } = await adminDb().from("call_events").insert(validated);
   if (!error) return true;
-  if (error.code === "23505") return false;
-  throw error;
+  if (error.code !== "23505") throw error;
+  return takeOverFailedAlert(validated);
 }
 
+/**
+ * Release a failed alert for its one retry. The UPDATE only matches a row that
+ * is "failed" with attempts 1, so two triggers racing for the retry cannot both
+ * win, and a second failure stays failed.
+ */
+async function takeOverFailedAlert(row: CallEventInsert): Promise<boolean> {
+  const p = row.payload;
+  if (typeof p["alert_type"] !== "string" || typeof p["recipient_id"] !== "string") return false;
+  const { data, error } = await adminDb()
+    .from("call_events")
+    .update({ payload: { ...p, status: "sending", attempts: 2 } })
+    .eq("call_id", row.call_id)
+    .eq("type", "alert_sent")
+    .eq("payload->>alert_type", p["alert_type"])
+    .eq("payload->>recipient_id", p["recipient_id"])
+    .eq("payload->>status", "failed")
+    .eq("payload->>attempts", "1")
+    .select("id");
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/** Record how an alert send ended: "sent" or "failed". */
+export async function setAlertStatus(
+  callId: string,
+  alertType: "risk" | "checklist",
+  recipientId: string,
+  status: AlertStatus,
+): Promise<void> {
+  const { data, error } = await adminDb()
+    .from("call_events")
+    .select("id, payload")
+    .eq("call_id", callId)
+    .eq("type", "alert_sent")
+    .eq("payload->>alert_type", alertType)
+    .eq("payload->>recipient_id", recipientId)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return;
+  const row = data as { id: string; payload: Record<string, unknown> };
+  const { error: updateError } = await adminDb()
+    .from("call_events")
+    .update({ payload: { ...row.payload, status } })
+    .eq("id", row.id);
+  if (updateError) throw updateError;
+}
 export async function getCallEvents(callId: string): Promise<CallEventRow[]> {
   const { data, error } = await adminDb()
     .from("call_events")

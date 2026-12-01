@@ -5,6 +5,12 @@
  * the signature, passes the speech to processTurn() (lib/turn.ts) and maps
  * the resulting state to TwiML. Any error returns errorFallbackTwiml.
  *
+ * Twilio drops a webhook that takes more than 10 seconds, so the whole turn
+ * races an 8 second deadline (lib/deadline.ts). Past it, the caller gets
+ * errorFallbackTwiml (leave a message) instead of dead air. Alerts and the
+ * fraud report are deferred with after() and never delay the reply
+ * (audit fix #5).
+ *
  * State-to-TwiML mapping:
  *   screening / initiated  replyTwiml (keep gathering), or holdTwiml when the
  *                          callback just started
@@ -28,12 +34,14 @@ import {
 import type { CallState } from "@/lib/db";
 import { processTurn } from "@/lib/turn";
 import { VERIFIED_REPLY } from "@/lib/safe-word-phase";
+import { answerWithin } from "@/lib/deadline";
 
 export const runtime = "nodejs";
+// after() work (alerts, report) may run past the reply, up to this many seconds (audit fix #5).
+export const maxDuration = 30;
 
 export async function POST(req: Request): Promise<Response> {
   let params: Record<string, string>;
-
   try {
     params = await validateTwilioRequest(req);
   } catch {
@@ -41,35 +49,45 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const result = await processTurn({
-      callSid: params["CallSid"] ?? "",
-      speech: params["SpeechResult"] ?? "",
-      source: "twilio",
-    });
-
-    // Unknown CallSid or household: fail safe.
-    if (result.kind === "not_found") return twimlResponse(errorFallbackTwiml());
-    if (result.silenceHangup) return twimlResponse(silenceGoodbyeTwiml());
-
-    // The engine ended the call (e.g. time-waster limit): goodbye, then hang up.
-    if (result.hangup) return twimlResponse(goodbyeTwiml(result.reply));
-
-    const baseUrl = process.env.PUBLIC_BASE_URL ?? "";
-    const twilioNumber = process.env.TWILIO_PHONE_NUMBER ?? params["To"] ?? "";
-
-    // The callback was just started: hold the caller while the family
-    // member's phone rings. /api/voice/hold-check decides what happens next.
-    if (result.hold && result.nextState === "screening") {
-      return twimlResponse(holdTwiml(baseUrl, 1, result.reply));
-    }
-
-    return twimlResponse(
-      buildTwiml(result.nextState, result.reply, baseUrl, result.household.senior_phone, twilioNumber),
+    return await answerWithin(
+      () => answerTurn(params),
+      () => twimlResponse(errorFallbackTwiml()),
+      "voice turn",
     );
   } catch {
     return twimlResponse(errorFallbackTwiml());
   }
 }
+
+async function answerTurn(params: Record<string, string>): Promise<Response> {
+  const result = await processTurn({
+    callSid: params["CallSid"] ?? "",
+    speech: params["SpeechResult"] ?? "",
+    source: "twilio",
+  });
+
+  // Unknown CallSid or household: fail safe.
+  if (result.kind === "not_found") return twimlResponse(errorFallbackTwiml());
+
+  if (result.silenceHangup) return twimlResponse(silenceGoodbyeTwiml());
+
+  // The engine ended the call (e.g. time-waster limit): goodbye, then hang up.
+  if (result.hangup) return twimlResponse(goodbyeTwiml(result.reply));
+
+  const baseUrl = process.env.PUBLIC_BASE_URL ?? "";
+  const twilioNumber = process.env.TWILIO_PHONE_NUMBER ?? params["To"] ?? "";
+
+  // The callback was just started: hold the caller while the family
+  // member's phone rings. /api/voice/hold-check decides what happens next.
+  if (result.hold && result.nextState === "screening") {
+    return twimlResponse(holdTwiml(baseUrl, 1, result.reply));
+  }
+
+  return twimlResponse(
+    buildTwiml(result.nextState, result.reply, baseUrl, result.household.senior_phone, twilioNumber),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

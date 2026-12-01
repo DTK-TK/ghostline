@@ -19,6 +19,9 @@ import { adminDb } from "@/lib/db";
 import { normaliseBaseUrl } from "@/lib/base-url";
 import { maskPhone, maskPhonesInText } from "@/lib/phone";
 
+/** Twilio REST request limit. The callback start is raced against a tighter 2.5 s in lib/callback.ts. */
+export const TWILIO_REST_TIMEOUT_MS = 5000;
+
 // ---------------------------------------------------------------------------
 // Interface
 // ---------------------------------------------------------------------------
@@ -76,7 +79,9 @@ export class TwilioTelephony implements TelephonyProvider {
       );
     }
 
-    this.client = twilio(accountSid, authToken);
+    // Every REST call (callback call, SMS, hang-up) gives up after this many ms
+    // instead of waiting on the socket (audit fix #5).
+    this.client = twilio(accountSid, authToken, { timeout: TWILIO_REST_TIMEOUT_MS });
     this.fromNumber = fromNumber;
     this.baseUrl = normaliseBaseUrl(baseUrl);
   }

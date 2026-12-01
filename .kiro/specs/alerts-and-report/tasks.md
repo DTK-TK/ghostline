@@ -174,6 +174,14 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   A report created earlier (at a callback denial or HIGH alert) no longer freezes a partial transcript.
   - _Proof: `tests/audit-15-report-rebuild.test.ts`._
   - _MVP, audit fix #15: the report was built once, mid-call, and never updated._
+- [x] **20. Audit fix #14: alert rows record "sent" or "failed", and a failed send can be retried once.**
+  `sendAlerts` claims each alert as `status: "sending", attempts: 1`, then marks it `sent` or `failed` through
+  `setAlertStatus`. A row that is `failed` after one attempt can be taken over by the next trigger (`claimAlertEvent`
+  updates it to `sending`, `attempts: 2`, only if it still matches `failed` and `attempts 1`, so racing triggers
+  cannot both win). A second failure is final. The risk SMS and the checklist SMS are tried separately, so one
+  failing does not skip the other. The call timeline says "Alert could not be sent" for a failed row.
+  - _Proof: `tests/audit-14-alert-status.test.ts` (in-memory Supabase fake running the real `claimAlertEvent`, `setAlertStatus` and `sendAlerts`); `tests/claim-alert-event.test.ts`._
+  - _MVP, audit fix #14: a failed SMS left a row that looked sent and blocked every retry._
 ---
 
 ## Deferred (post-hackathon)

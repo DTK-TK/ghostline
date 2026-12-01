@@ -6,7 +6,10 @@ import {
 
 const safeProd: Record<string, string> = {
   VERCEL_ENV: "production",
+  TWILIO_ACCOUNT_SID: "AC-sid-secret",
   TWILIO_AUTH_TOKEN: "t-secret",
+  TWILIO_PHONE_NUMBER: "+15550001111",
+  NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.test",
   PUBLIC_BASE_URL: "https://example.test",
   GEMINI_API_KEY: "g-secret",
   SUPABASE_SERVICE_ROLE_KEY: "s-secret",
