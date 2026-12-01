@@ -27,6 +27,7 @@ import {
   getCallbackTargets,
 } from "@/lib/db";
 import { maskPhone } from "@/lib/phone";
+import { publicBaseUrl } from "@/lib/base-url";
 import { fitFields, fieldForSms, SMS_MAX } from "@/lib/sms-text";
 import type { CallRow, RiskLevel } from "@/lib/db";
 
@@ -157,7 +158,7 @@ export async function sendAlerts(context: AlertContext): Promise<void> {
   const recipients = await getAlertRecipients(call.household_id);
   if (recipients.length === 0) return;
 
-  const baseUrl = process.env.PUBLIC_BASE_URL ?? "";
+  const baseUrl = publicBaseUrl();
   const dashboardUrl = `${baseUrl}/calls/${call.id}`;
 
   const telephony = getTelephony();

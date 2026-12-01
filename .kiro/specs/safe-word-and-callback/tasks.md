@@ -190,16 +190,16 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [~] **R1** Challenge and prompt. No code. See tasks 7, 9.
-- [~] **R2** Normalisation. No code. See task 6.
-- [~] **R3** Comparison. No `lib/safe-word.ts`; nothing imports `bcryptjs`. Tasks 4b, 6.
-- [~] **R4** Success. No code. Tasks 5, 7.
-- [~] **R5** Failure. No code; `safe_word_fail` points not implemented. Task 7.
-- [~] **R6** Never exposed. Raw speech is stored and sent to Gemini today. Tasks 7, 8.
-- [~] **R7** Callback initiation. Provider method exists, never called. Tasks 10, 11.
-- [~] **R8** Results. Only a dev route, with reversed digits. Tasks 1, 5, 12.
-- [~] **R9** Hold loop. No route. Task 1.
-- [~] **R10** Webhook rules. The new routes do not exist. Tasks 1, 2, 11.
-- [~] **R11** Score interaction. Hardcoded `false`; floor cancels credits. Tasks 5, 7.
-- [~] **R12** Privacy. `MockTelephony` logs full numbers. Task 13.
-- [~] **R13** Verification. No tests for any of this. Tasks 2, 3, 4b.
+- [ ] **R1** Challenge and prompt. No code. See tasks 7, 9.
+- [ ] **R2** Normalisation. No code. See task 6.
+- [ ] **R3** Comparison. No `lib/safe-word.ts`; nothing imports `bcryptjs`. Tasks 4b, 6.
+- [ ] **R4** Success. No code. Tasks 5, 7.
+- [ ] **R5** Failure. No code; `safe_word_fail` points not implemented. Task 7.
+- [ ] **R6** Never exposed. Raw speech is stored and sent to Gemini today. Tasks 7, 8.
+- [ ] **R7** Callback initiation. Provider method exists, never called. Tasks 10, 11.
+- [ ] **R8** Results. Only a dev route, with reversed digits. Tasks 1, 5, 12.
+- [ ] **R9** Hold loop. No route. Task 1.
+- [ ] **R10** Webhook rules. The new routes do not exist. Tasks 1, 2, 11.
+- [ ] **R11** Score interaction. Hardcoded `false`; floor cancels credits. Tasks 5, 7.
+- [ ] **R12** Privacy. `MockTelephony` logs full numbers. Task 13.
+- [ ] **R13** Verification. No tests for any of this. Tasks 2, 3, 4b.

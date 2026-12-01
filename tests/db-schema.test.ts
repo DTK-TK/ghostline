@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CallSchema, HouseholdSchema } from "@/lib/db";
+import { CallEventSchema, CallSchema, FraudReportSchema, HouseholdSchema } from "@/lib/db";
 
 const callRow = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -37,5 +37,42 @@ describe("is_simulated / is_demo columns", () => {
   it("HouseholdSchema parses is_demo and defaults it to false", () => {
     expect(HouseholdSchema.parse({ ...householdRow, is_demo: true }).is_demo).toBe(true);
     expect(HouseholdSchema.parse(householdRow).is_demo).toBe(false);
+  });
+});
+
+// PostgREST returns timestamptz with microseconds and a "+00:00" offset, not "Z".
+// Plain z.string().datetime() rejects that (audit fix #2).
+const POSTGREST_TS = "2026-11-26T17:04:35.123456+00:00";
+describe("PostgREST-style +00:00 timestamps", () => {
+  it("HouseholdSchema parses created_at", () => {
+    expect(HouseholdSchema.parse({ ...householdRow, created_at: POSTGREST_TS }).created_at).toBe(POSTGREST_TS);
+  });
+  it("CallSchema parses started_at and ended_at", () => {
+    const call = CallSchema.parse({ ...callRow, started_at: POSTGREST_TS, ended_at: POSTGREST_TS });
+    expect(call.started_at).toBe(POSTGREST_TS);
+    expect(call.ended_at).toBe(POSTGREST_TS);
+  });
+  it("CallEventSchema parses created_at", () => {
+    const row = {
+      id: "33333333-3333-4333-8333-333333333333",
+      call_id: callRow.id,
+      type: "transcript",
+      payload: { type: "transcript", text: "hello", speaker: "caller" },
+      created_at: POSTGREST_TS,
+    };
+    expect(CallEventSchema.parse(row).created_at).toBe(POSTGREST_TS);
+  });
+  it("FraudReportSchema parses created_at", () => {
+    const row = {
+      id: "44444444-4444-4444-8444-444444444444",
+      call_id: callRow.id,
+      report: { level: "high" },
+      created_at: POSTGREST_TS,
+    };
+    expect(FraudReportSchema.parse(row).created_at).toBe(POSTGREST_TS);
+  });
+  it("still accepts the Z form and rejects a non-timestamp", () => {
+    expect(HouseholdSchema.parse(householdRow).created_at).toBe("2026-01-01T00:00:00.000Z");
+    expect(() => HouseholdSchema.parse({ ...householdRow, created_at: "yesterday" })).toThrow();
   });
 });

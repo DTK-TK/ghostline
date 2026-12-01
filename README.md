@@ -75,9 +75,10 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
    supabase/migrations/0004_dashboard.sql
    supabase/migrations/0005_alert_unique.sql
    supabase/migrations/0006_fraud_report_unique.sql
+   supabase/migrations/0007_twilio_number.sql
    ```
 
-4. Load the demo household with `supabase/seeds/demo.sql`. It creates household "Sun" (marked `is_demo`), two family members who get alerts, one trusted contact, and a bcrypt-hashed demo safe word. Phone numbers are placeholders unless you set `app.seed_member1_phone` and the other `app.seed_*` settings listed at the top of the file. Use only teammates' verified numbers. Edit `v_safe_word` in the seed if you want a different demo word.
+4. Load the demo household with `supabase/seeds/demo.sql`. It creates household "Sun" (marked `is_demo`), two family members who get alerts, one trusted contact, and a bcrypt-hashed demo safe word. It is safe to run more than once. Values come from `set_config('app.seed_*', ...)` lines placed before it in the same script (listed at the top of the file); unset or empty values fall back to fake 555 placeholders. `twilio_number` is the Ghostline number callers dial (it finds the household) and `senior_phone` is the real phone a call is put through to. Use only teammates' verified numbers.
 
 5. Start the app:
 

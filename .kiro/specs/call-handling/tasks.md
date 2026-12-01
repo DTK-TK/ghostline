@@ -66,6 +66,16 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   - _MVP, build item 1: Proves the silence fix and each next state on the live route._
   - _Re-plan: tests/voice-turn.test.ts already exists; extend it. One empty turn replies and keeps gathering; the call hangs up after two consecutive empty turns._
 
+- [x] **12.** Audit fix #6: the Twilio signature bypass applies only when `NODE_ENV === "development"` (and `MOCK_TELEPHONY=true`).
+  - _Proof: `tests/voice-incoming.test.ts` and `tests/twilio-validate.test.ts` show 403 for test, preview and production builds with `MOCK_TELEPHONY=true`._
+  - _MVP, audit fix #6: the old `VERCEL_ENV !== "production"` check accepted unsigned webhooks on previews._
+- [x] **13.** Audit fix #7: one helper (`lib/base-url.ts`) strips trailing slashes from `PUBLIC_BASE_URL`; `lib/twilio-validate.ts` and `lib/twiml.ts` use it. A signature rejection logs the path and the expected URL (no query string, no secrets).
+  - _Proof: `tests/base-url.test.ts`, `tests/twilio-validate.test.ts` and the TwiML URL assertions in `tests/voice-incoming.test.ts`._
+  - _MVP, audit fix #7: a trailing slash caused signature mismatches and `//api/voice/turn` URLs._
+- [x] **14.** Audit fix #32: `/api/voice/incoming` is idempotent on Twilio retries.
+  - `upsertCall` upserts on `call_sid` (ignore duplicates), so a retry returns the same TwiML instead of the voicemail fallback.
+  - _Proof: `tests/voice-incoming.test.ts` sends the same CallSid twice and expects identical TwiML both times._
+  - _MVP, audit fix #32: the unique `call_sid` made a retry throw and answer with voicemail._
 ---
 
 ## Deferred (post-hackathon)

@@ -16,11 +16,12 @@
  */
 
 import twilio from "twilio";
+import { normaliseBaseUrl } from "@/lib/base-url";
 
 const { VoiceResponse } = twilio.twiml;
 
 function turnUrl(baseUrl: string): string {
-  return `${baseUrl}/api/voice/turn`;
+  return `${normaliseBaseUrl(baseUrl)}/api/voice/turn`;
 }
 
 // ---------------------------------------------------------------------------
@@ -134,7 +135,7 @@ export function timeWasteTwiml(line: string, baseUrl: string): string {
 // ---------------------------------------------------------------------------
 
 function holdCheckUrl(baseUrl: string, n: number): string {
-  return `${baseUrl}/api/voice/hold-check?n=${n}`;
+  return `${normaliseBaseUrl(baseUrl)}/api/voice/hold-check?n=${n}`;
 }
 
 /**

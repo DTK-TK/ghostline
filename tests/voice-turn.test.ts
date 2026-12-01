@@ -27,6 +27,7 @@ function engineReturns(nextState: string, level = "low", score = 0, reply = "Tha
 beforeEach(() => {
   vi.stubEnv("MOCK_TELEPHONY", "true");
   vi.stubEnv("VERCEL_ENV", "");
+  vi.stubEnv("NODE_ENV", "development"); // signature bypass is development-only (audit fix #6)
   vi.stubEnv("PUBLIC_BASE_URL", BASE_URL);
   vi.stubEnv("TWILIO_PHONE_NUMBER", "+15550001111");
   db.getCallBySid.mockResolvedValue(callFixture());

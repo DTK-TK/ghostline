@@ -55,7 +55,7 @@ Starts a call. Replicates `/api/voice/incoming` logic without Twilio signature v
 
 **Body:**
 ```json
-{ "fromNumber": "+15550009999", "householdPhone": "+15550000000" }
+{ "fromNumber": "+15550009999", "householdId": "<household uuid>" }
 ```
 
 **Response:**

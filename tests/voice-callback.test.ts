@@ -29,6 +29,7 @@ function answer(query: Record<string, string> = { originalCallSid: ORIGINAL, cla
 beforeEach(() => {
   vi.stubEnv("MOCK_TELEPHONY", "true");
   vi.stubEnv("VERCEL_ENV", "");
+  vi.stubEnv("NODE_ENV", "development"); // signature bypass is development-only (audit fix #6)
   vi.stubEnv("PUBLIC_BASE_URL", BASE_URL);
   db.getCallBySid.mockResolvedValue(callFixture());
   db.getHousehold.mockResolvedValue(householdFixture());

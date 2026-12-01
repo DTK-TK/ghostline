@@ -5,22 +5,27 @@ import { BASE_URL, twilioRequest, parseTwiml, householdFixture } from "./helpers
 const db = vi.hoisted(() => ({
   getHouseholdByPhone: vi.fn(),
   isTrustedContact: vi.fn(),
-  createCall: vi.fn(),
+  upsertCall: vi.fn(),
 }));
 vi.mock("@/lib/db", () => db);
 
 import { POST } from "@/app/api/voice/incoming/route";
 
-const FORM = { CallSid: "CA_TEST_0001", From: "+15550009999", To: "+15550000000" };
+// To is the Ghostline (Twilio) number. householdFixture().senior_phone is a
+// different number: the real phone a call is put through to.
+const GHOSTLINE_NUMBER = "+15555550100";
+const SENIOR_PHONE = householdFixture().senior_phone;
+const FORM = { CallSid: "CA_TEST_0001", From: "+15550009999", To: GHOSTLINE_NUMBER };
 
 beforeEach(() => {
   vi.stubEnv("MOCK_TELEPHONY", "true");
   vi.stubEnv("VERCEL_ENV", "");
+  vi.stubEnv("NODE_ENV", "development"); // signature bypass is development-only (audit fix #6)
   vi.stubEnv("PUBLIC_BASE_URL", BASE_URL);
   vi.stubEnv("TWILIO_PHONE_NUMBER", "+15550001111");
   db.getHouseholdByPhone.mockResolvedValue(householdFixture());
   db.isTrustedContact.mockResolvedValue(false);
-  db.createCall.mockResolvedValue({});
+  db.upsertCall.mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -42,7 +47,7 @@ describe("POST /api/voice/incoming", () => {
       "You've reached the Sun residence. This call is screened by Ghostline. " +
         "Please say your name and why you're calling.",
     );
-    expect(db.createCall).toHaveBeenCalledWith(
+    expect(db.upsertCall).toHaveBeenCalledWith(
       expect.objectContaining({ call_sid: "CA_TEST_0001", from_number: "+15550009999", state: "screening" }),
     );
   });
@@ -55,9 +60,9 @@ describe("POST /api/voice/incoming", () => {
 
     expect(parseTwiml(xml)).toEqual(["Dial", "Number"]);
     expect(xml).toContain('callerId="+15550001111"');
-    expect(xml).toContain("+15550000000</Number>");
+    expect(xml).toContain(`${SENIOR_PHONE}</Number>`);
     expect(xml).not.toContain("Gather");
-    expect(db.createCall).toHaveBeenCalledWith(
+    expect(db.upsertCall).toHaveBeenCalledWith(
       expect.objectContaining({ state: "completed", outcome: "transferred" }),
     );
   });
@@ -68,7 +73,7 @@ describe("POST /api/voice/incoming", () => {
     const xml = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
 
     expect(parseTwiml(xml)).toEqual(["Say", "Record"]);
-    expect(db.createCall).not.toHaveBeenCalled();
+    expect(db.upsertCall).not.toHaveBeenCalled();
   });
 
   it("database error: falls back to Say + Record instead of dead air", async () => {
@@ -91,7 +96,7 @@ describe("signature validation on /api/voice/incoming", () => {
     const res = await POST(twilioRequest("/api/voice/incoming", FORM));
     expect(res.status).toBe(403);
     expect(await res.text()).not.toContain("<Response>");
-    expect(db.createCall).not.toHaveBeenCalled();
+    expect(db.upsertCall).not.toHaveBeenCalled();
   });
 
   it("rejects a wrong signature with 403", async () => {
@@ -117,8 +122,49 @@ describe("signature validation on /api/voice/incoming", () => {
   it("never skips validation in production, even with MOCK_TELEPHONY=true", async () => {
     vi.stubEnv("MOCK_TELEPHONY", "true");
     vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("NODE_ENV", "production");
 
     const res = await POST(twilioRequest("/api/voice/incoming", FORM));
     expect(res.status).toBe(403);
+  });
+});
+
+describe("household lookup by the dialled Ghostline number (audit fix #1)", () => {
+  it("looks the household up by To (the twilio_number), never by the senior's phone", async () => {
+    await POST(twilioRequest("/api/voice/incoming", FORM));
+    expect(db.getHouseholdByPhone).toHaveBeenCalledTimes(1);
+    expect(db.getHouseholdByPhone).toHaveBeenCalledWith(GHOSTLINE_NUMBER);
+    expect(db.getHouseholdByPhone).not.toHaveBeenCalledWith(SENIOR_PHONE);
+  });
+
+  it("a trusted call dials senior_phone, not the number that was dialled", async () => {
+    db.isTrustedContact.mockResolvedValue(true);
+    const xml = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
+    expect(xml).toContain(`<Number>${SENIOR_PHONE}</Number>`);
+    expect(xml).not.toContain(`<Number>${GHOSTLINE_NUMBER}</Number>`);
+    expect(SENIOR_PHONE).not.toBe(GHOSTLINE_NUMBER);
+  });
+});
+
+describe("Twilio retries of /api/voice/incoming (audit fix #32)", () => {
+  it("creates the call with upsertCall, keyed by CallSid", async () => {
+    await POST(twilioRequest("/api/voice/incoming", FORM));
+    expect(db.upsertCall).toHaveBeenCalledWith(expect.objectContaining({ call_sid: "CA_TEST_0001" }));
+  });
+
+  it("a retry with the same CallSid returns the same greeting, not voicemail", async () => {
+    const first = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
+    const second = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
+    expect(parseTwiml(second)).toEqual(["Gather", "Say", "Redirect"]);
+    expect(second).toBe(first);
+    expect(db.upsertCall).toHaveBeenCalledTimes(2);
+  });
+
+  it("a retry of a trusted call dials the senior again", async () => {
+    db.isTrustedContact.mockResolvedValue(true);
+    const first = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
+    const second = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
+    expect(second).toBe(first);
+    expect(parseTwiml(second)).toEqual(["Dial", "Number"]);
   });
 });

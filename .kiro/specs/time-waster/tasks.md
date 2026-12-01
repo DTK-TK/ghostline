@@ -140,7 +140,7 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
     counts up during a persona call and freezes after the exit event._
   - _MVP, build item 11: The Live page shows time wasted._
 
-- [~] **16. Live end-to-end check.** On the real number with the setting on and
+- [ ] **16. Live end-to-end check.** On the real number with the setting on and
   `TIME_WASTER_SECONDS=30`: a scripted gift-card call reaches the persona,
   ends with the goodbye, the dashboard shows about 00:30, and the family gets
   one alert.
@@ -161,7 +161,7 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
 
 Reason: Not needed to show the demo (the demo household is seeded with SQL), so these wait until after the hackathon.
 
-- [~] **15. Settings toggle.** Add `updateHousehold()` to `lib/db.ts`, an
+- [ ] **15. Settings toggle.** Add `updateHousehold()` to `lib/db.ts`, an
   authenticated settings route, and a switch on the Settings page. A call
   already in `time_wasted` is not affected.
   - _Proof: `tests/settings.test.ts`: PATCH with `false` stores false; manual:
@@ -174,25 +174,25 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [~] **R1** Activation. `computeNextState` exists but is not live. Tasks 7, 12.
-- [~] **R2** Disabled means BLOCK. Same code path, not live, no outcome set. Tasks 4, 7, 8.
-- [~] **R3** Persona. Prompt block exists, `inTimeWaster` never true. Tasks 6, 7.
-- [~] **R4** Reply limits. No guard, no persona fallback. Tasks 5, 7.
-- [~] **R5** Reveals nothing real. Prompt includes the family name. Task 6.
-- [~] **R6** Entry turn. Not implemented. Tasks 1, 7.
-- [~] **R7** Time limit. No timer, no env var. Tasks 2, 5, 7, 11.
-- [~] **R8** Events. Only `from` and `to`, no exit event. Tasks 3, 8, 9, 10.
-- [~] **R9** Dashboard duration. No helper, no page. Tasks 5, 14.
-- [~] **R10** Scoring continues. Not live. Task 7.
+- [ ] **R1** Activation. `computeNextState` exists but is not live. Tasks 7, 12.
+- [ ] **R2** Disabled means BLOCK. Same code path, not live, no outcome set. Tasks 4, 7, 8.
+- [ ] **R3** Persona. Prompt block exists, `inTimeWaster` never true. Tasks 6, 7.
+- [ ] **R4** Reply limits. No guard, no persona fallback. Tasks 5, 7.
+- [ ] **R5** Reveals nothing real. Prompt includes the family name. Task 6.
+- [ ] **R6** Entry turn. Not implemented. Tasks 1, 7.
+- [ ] **R7** Time limit. No timer, no env var. Tasks 2, 5, 7, 11.
+- [ ] **R8** Events. Only `from` and `to`, no exit event. Tasks 3, 8, 9, 10.
+- [ ] **R9** Dashboard duration. No helper, no page. Tasks 5, 14.
+- [ ] **R10** Scoring continues. Not live. Task 7.
 - [x] **R11** (part) `timeWasteTwiml()` exists in `lib/twiml.ts`, and
   `buildTwiml()` in `app/api/voice/turn/route.ts` returns it for `time_wasted`.
   - _Proof: `tests/voice-turn.test.ts` "time_wasted: keeps gathering with the
     grandmother line" passes (`Gather`, `Say`, `Redirect`)._
-- [~] **R11** (part) Goodbye then `<Hangup/>`. No builder. Task 8.
+- [ ] **R11** (part) Goodbye then `<Hangup/>`. No builder. Task 8.
 - [x] **R8** (part) The turn route appends a `state_change` event whenever
   `nextState` differs from the stored state.
   - _Proof: `tests/voice-turn.test.ts` "appends a state_change event only when
     the state changes" passes. The payload has no timestamps (task 10)._
-- [~] **R12** Household toggle. No page, no `updateHousehold`. Task 15.
-- [~] **R13** Configuration. Tasks 7, 11.
-- [~] **R14** Verification. Test tasks 1 to 4.
+- [ ] **R12** Household toggle. No page, no `updateHousehold`. Task 15.
+- [ ] **R13** Configuration. Tasks 7, 11.
+- [ ] **R14** Verification. Test tasks 1 to 4.

@@ -16,6 +16,7 @@
 
 import twilio from "twilio";
 import { adminDb } from "@/lib/db";
+import { normaliseBaseUrl } from "@/lib/base-url";
 import { maskPhone, maskPhonesInText } from "@/lib/phone";
 
 // ---------------------------------------------------------------------------
@@ -77,7 +78,7 @@ export class TwilioTelephony implements TelephonyProvider {
 
     this.client = twilio(accountSid, authToken);
     this.fromNumber = fromNumber;
-    this.baseUrl = baseUrl;
+    this.baseUrl = normaliseBaseUrl(baseUrl);
   }
 
   async sendSms(to: string, body: string): Promise<void> {

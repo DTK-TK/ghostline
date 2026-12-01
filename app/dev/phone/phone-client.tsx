@@ -314,7 +314,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fromNumber,
-          householdPhone: selectedHousehold.senior_phone,
+          householdId: selectedHousehold.id,
         }),
       });
       const json = await res.json() as StartResponse;

@@ -62,6 +62,7 @@ export function householdFixture() {
     id: "11111111-1111-4111-8111-111111111111",
     family_name: "Sun",
     senior_phone: "+15550000000",
+    twilio_number: "+15555550100",
     safe_word_hash: "$2b$12$placeholderplaceholderplaceholderplaceholderplaceho",
     time_waster_enabled: true,
     created_at: "2026-01-01T00:00:00.000Z",

@@ -17,11 +17,11 @@
  *   3. Pass (authToken, signature, fullUrl, params) to validateRequest().
  *
  * PUBLIC_BASE_URL must be the exact public-facing URL Twilio will call,
- * including scheme and host (e.g. https://ghostline.example.com).  It must
- * NOT have a trailing slash.
+ * including scheme and host (e.g. https://ghostline.example.com). Trailing`n * slashes are stripped by lib/base-url.ts.
  */
 
 import { validateRequest } from "twilio";
+import { publicBaseUrl } from "@/lib/base-url";
 
 /** Thrown when a request fails signature validation. */
 export class TwilioSignatureError extends Error {
@@ -61,25 +61,25 @@ export function parseFormBody(text: string): Record<string, string> {
 export async function validateTwilioRequest(
   req: Request,
 ): Promise<Record<string, string>> {
-  // Dev/test only: with MOCK_TELEPHONY=true there is no real Twilio, so there
-  // is nothing to sign. Never skipped in production (the provider layer also
-  // refuses to start with mocks there).
+  // Local development only: with MOCK_TELEPHONY=true there is no real Twilio,
+  // so there is nothing to sign. This never applies to builds, previews or
+  // production (NODE_ENV is "production" on every Vercel deployment).
   if (
     process.env.MOCK_TELEPHONY === "true" &&
-    process.env.VERCEL_ENV !== "production"
+    process.env.NODE_ENV === "development"
   ) {
     return parseFormBody(await req.text());
   }
 
   const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const baseUrl = process.env.PUBLIC_BASE_URL;
+  const baseUrl = publicBaseUrl();
 
   if (!authToken) throw new Error("Missing TWILIO_AUTH_TOKEN");
   if (!baseUrl) throw new Error("Missing PUBLIC_BASE_URL");
 
   const signature = req.headers.get("x-twilio-signature") ?? "";
 
-  // Reconstruct the exact URL Twilio signed — path + query, no trailing slash.
+  // Reconstruct the exact URL Twilio signed — normalised base + path + query.
   const reqUrl = new URL(req.url);
   const fullUrl = `${baseUrl}${reqUrl.pathname}${reqUrl.search}`;
 
@@ -88,7 +88,16 @@ export async function validateTwilioRequest(
   const params = parseFormBody(bodyText);
 
   const valid = validateRequest(authToken, signature, fullUrl, params);
-  if (!valid) throw new TwilioSignatureError();
+  if (!valid) {
+    // Path and expected URL only (query string left out). No token, no
+    // signature value, no body.
+    console.error("[twilio] signature rejected", {
+      path: reqUrl.pathname,
+      expectedUrl: `${baseUrl}${reqUrl.pathname}`,
+      hasSignature: signature !== "",
+    });
+    throw new TwilioSignatureError();
+  }
 
   return params;
 }

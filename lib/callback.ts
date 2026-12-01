@@ -27,6 +27,7 @@ import { getTelephony } from "@/lib/providers";
 import { alertCall } from "@/lib/alert-call";
 import { buildAndStoreReport } from "@/lib/report";
 import { maskPhone } from "@/lib/phone";
+import { normaliseBaseUrl } from "@/lib/base-url";
 import { scoreRules } from "@/lib/scoring/rules";
 import { combineScores, creditsFromEvents } from "@/lib/scoring/combine";
 import {
@@ -202,7 +203,7 @@ export function callbackResultUrl(
   opts: { retry?: boolean; claimedName?: string | null } = {},
 ): string {
   return (
-    `${baseUrl}/api/voice/callback-result?originalCallSid=${encodeURIComponent(originalCallSid)}` +
+    `${normaliseBaseUrl(baseUrl)}/api/voice/callback-result?originalCallSid=${encodeURIComponent(originalCallSid)}` +
     (opts.claimedName ? `&claimedName=${encodeURIComponent(opts.claimedName)}` : "") +
     (opts.retry ? "&retry=1" : "")
   );

@@ -4,7 +4,7 @@ import fc from "fast-check";
 vi.mock("@/lib/db", () => ({
   getCallEvents: vi.fn(),
   getCallBySid: vi.fn(),
-  getHouseholdByPhone: vi.fn(),
+  getHousehold: vi.fn(),
   isTrustedContact: vi.fn(),
   createCall: vi.fn(),
   adminDb: vi.fn(() => {
@@ -80,7 +80,7 @@ function post(path: string, body: unknown = {}): Request {
 }
 
 const routes: Array<[string, () => Promise<Response>]> = [
-  ["start", () => startPOST(post("/api/dev/phone/start", { fromNumber: "+15550009999", householdPhone: "+15550000000" }))],
+  ["start", () => startPOST(post("/api/dev/phone/start", { fromNumber: "+15550009999", householdId: "11111111-1111-4111-8111-111111111111" }))],
   ["turn", () => turnPOST(post("/api/dev/phone/turn", { callSid: "DEV_1", speechResult: "hi" }))],
   ["callback-answer", () => answerPOST(post("/api/dev/phone/callback-answer", { callSid: "DEV_1", digit: "1" }))],
   ["inbox", () => inboxGET(new Request("http://localhost/api/dev/phone/inbox"))],

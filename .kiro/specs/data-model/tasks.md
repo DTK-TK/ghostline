@@ -40,6 +40,17 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   - _MVP, build item 4: RLS must be on before the app is reachable on the internet._
   - _Re-plan: Decision: enable RLS on every table with NO policies, in migration 0004 (see dashboard-and-simulator task 2). The browser reads nothing directly; the server uses the service role. Policies wait for Supabase Auth._
 
+- [x] **6.** Audit fix #1: `households.twilio_number` (text, unique).
+  - Migration `0007_twilio_number.sql` adds the column and a unique index. `getHouseholdByPhone(to)` matches `twilio_number`; `senior_phone` stays the dial target. Update `HouseholdSchema`, the seed (`TWILIO_PHONE_NUMBER`, fallback `+15555550100`) and every caller (`/api/voice/incoming`, `/api/dev/phone/start`).
+  - _Proof: `tests/voice-incoming.test.ts` asserts incoming looks up by the dialled number and dials `senior_phone`; `tests/db-schema.test.ts` parses `twilio_number`; `tests/migrations.test.ts` checks 0007._
+  - _MVP, audit fix #1: with one column, a real call either found no household or dialled the Twilio number itself._
+- [x] **7.** Audit fix #2: every `z.string().datetime()` in `lib/db.ts` becomes `z.string().datetime({ offset: true })`.
+  - _Proof: `tests/db-schema.test.ts` parses a PostgREST-style `+00:00` row for households, calls, call_events and fraud_reports._
+  - _MVP, audit fix #2: PostgREST returns `+00:00`, which plain `datetime()` rejects, so every real row read would throw._
+- [x] **8.** Audit fix #4: make `supabase/seeds/demo.sql` re-runnable.
+  - Unique keys (`households.twilio_number`, `(household_id, phone)` on contacts and family_members, in 0007) plus `ON CONFLICT` guards. Values come from `set_config` settings read with `NULLIF(..., '')`, so an empty value uses the default.
+  - _Proof: `tests/migrations.test.ts` checks the seed and 0007 for the guards and the `NULLIF` reads. Running it twice on a real database is a manual check._
+  - _MVP, audit fix #4: a second run created a duplicate household and broke the lookup._
 ---
 
 ## Deferred (post-hackathon)

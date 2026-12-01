@@ -7,38 +7,41 @@
  *
  * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts).
  *
- * Body: { fromNumber: string, householdPhone: string }
+ * Body: { fromNumber: string, householdId: string (uuid) }
+ * The household is picked by id (the dev phone dropdown), not by a phone number.
  * Response: { callSid: string; callId: string; reply: string; state: string }
  */
 
 import { devToolsEnabled, devToolsNotFound } from "@/lib/dev-gate";
 import {
-  getHouseholdByPhone,
+  getHousehold,
   isTrustedContact,
   createCall,
 } from "@/lib/db";
 
 export const runtime = "nodejs";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function POST(req: Request): Promise<Response> {
   if (!devToolsEnabled()) return devToolsNotFound();
 
   try {
-    const body = await req.json() as { fromNumber?: string; householdPhone?: string };
+    const body = await req.json() as { fromNumber?: string; householdId?: string };
     const fromNumber = (body.fromNumber ?? "").trim();
-    const householdPhone = (body.householdPhone ?? "").trim();
+    const householdId = (body.householdId ?? "").trim();
 
-    if (!fromNumber || !householdPhone) {
+    if (!fromNumber || !UUID.test(householdId)) {
       return Response.json(
-        { error: "fromNumber and householdPhone are required" },
+        { error: "fromNumber and a valid householdId are required" },
         { status: 400 },
       );
     }
 
-    const household = await getHouseholdByPhone(householdPhone);
+    const household = await getHousehold(householdId);
     if (!household) {
       return Response.json(
-        { error: `No household found for phone ${householdPhone}` },
+        { error: "No household found for that id" },
         { status: 404 },
       );
     }

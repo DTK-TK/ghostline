@@ -40,14 +40,18 @@ export type Database = any;
 export const HouseholdSchema = z.object({
   id: z.uuid(),
   family_name: z.string(),
+  /** The real phone that rings when a call is put through. Never the Twilio number. */
   senior_phone: z.string(),
+  /** The Ghostline (Twilio) number callers dial. Unique. Used to find the household. */
+  twilio_number: z.string().nullable().default(null),
   safe_word_hash: z.string(),
   time_waster_enabled: z.boolean(),
   is_demo: z.boolean().default(false),
-  created_at: z.string().datetime(),
+  created_at: z.string().datetime({ offset: true }),
 });
 
 export const HouseholdInsertSchema = HouseholdSchema.omit({ id: true, created_at: true }).extend({
+  twilio_number: z.string().nullable().optional(),
   time_waster_enabled: z.boolean().optional(),
   is_demo: z.boolean().optional(),
 });
@@ -126,8 +130,8 @@ export const CallSchema = z.object({
   risk_score: z.number().int().min(0).max(100).nullable(),
   risk_level: RiskLevelSchema.nullable(),
   outcome: CallOutcomeSchema.nullable(),
-  started_at: z.string().datetime(),
-  ended_at: z.string().datetime().nullable(),
+  started_at: z.string().datetime({ offset: true }),
+  ended_at: z.string().datetime({ offset: true }).nullable(),
   summary: z.string().nullable(),
   is_simulated: z.boolean().default(false),
   requested_amount: z.string().nullable().default(null),
@@ -143,7 +147,7 @@ export const CallInsertSchema = CallSchema.omit({ id: true, started_at: true }).
   risk_score: z.number().int().min(0).max(100).optional(),
   risk_level: RiskLevelSchema.optional(),
   outcome: CallOutcomeSchema.optional(),
-  ended_at: z.string().datetime().optional(),
+  ended_at: z.string().datetime({ offset: true }).optional(),
   summary: z.string().optional(),
 });
 
@@ -176,8 +180,8 @@ export const CallEventPayloadSchema = z.discriminatedUnion("type", [
     from: CallStateSchema,
     to: CallStateSchema,
     // Time-waster entry/exit details. Optional, so existing rows stay valid.
-    started_at: z.string().datetime().optional(),
-    ended_at: z.string().datetime().optional(),
+    started_at: z.string().datetime({ offset: true }).optional(),
+    ended_at: z.string().datetime({ offset: true }).optional(),
     seconds: z.number().int().nonnegative().optional(),
     reason: z.string().optional(),
   }),
@@ -199,7 +203,7 @@ export const CallEventSchema = z.object({
   call_id: z.uuid(),
   type: CallEventTypeSchema,
   payload: z.record(z.string(), z.unknown()),
-  created_at: z.string().datetime(),
+  created_at: z.string().datetime({ offset: true }),
 });
 
 export const CallEventInsertSchema = CallEventSchema.omit({ id: true, created_at: true });
@@ -213,7 +217,7 @@ export const FraudReportSchema = z.object({
   id: z.uuid(),
   call_id: z.uuid(),
   report: z.record(z.string(), z.unknown()),
-  created_at: z.string().datetime(),
+  created_at: z.string().datetime({ offset: true }),
 });
 
 export const FraudReportInsertSchema = FraudReportSchema.omit({ id: true, created_at: true });
@@ -261,11 +265,16 @@ export function adminDb(): SupabaseClient<Database> {
 // households helpers
 // ---------------------------------------------------------------------------
 
-export async function getHouseholdByPhone(phone: string): Promise<HouseholdRow | null> {
+/**
+ * Finds the household by the number the caller DIALLED (the Ghostline / Twilio
+ * number, households.twilio_number). It must never match senior_phone: that
+ * column is the real phone a call is put through to.
+ */
+export async function getHouseholdByPhone(dialledNumber: string): Promise<HouseholdRow | null> {
   const { data, error } = await adminDb()
     .from("households")
     .select("*")
-    .eq("senior_phone", phone)
+    .eq("twilio_number", dialledNumber)
     .maybeSingle();
   if (error) throw error;
   return data ? HouseholdSchema.parse(data) : null;
@@ -350,6 +359,24 @@ export async function createCall(insert: CallInsert): Promise<CallRow> {
     .single();
   if (error) throw error;
   return CallSchema.parse(data);
+}
+
+/**
+ * Idempotent createCall for Twilio webhook retries. Inserts the row, or, when a
+ * row with the same call_sid already exists, leaves it alone and returns it.
+ */
+export async function upsertCall(insert: CallInsert): Promise<CallRow> {
+  const validated = CallInsertSchema.parse(insert);
+  const { data, error } = await adminDb()
+    .from("calls")
+    .upsert(validated, { onConflict: "call_sid", ignoreDuplicates: true })
+    .select()
+    .maybeSingle();
+  if (error) throw error;
+  if (data) return CallSchema.parse(data);
+  const existing = await getCallBySid(validated.call_sid);
+  if (!existing) throw new Error("upsertCall: row missing after conflict");
+  return existing;
 }
 
 export async function getCallBySid(callSid: string): Promise<CallRow | null> {

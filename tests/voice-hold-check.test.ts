@@ -1,4 +1,4 @@
-﻿/**
+/**
  * POST /api/voice/hold-check (safe-word-and-callback task 2).
  * The caller-side hold loop: at most 4 passes of 10 seconds.
  */
@@ -34,6 +34,7 @@ const results = () => events.filter((e) => e.type === "callback_result").map((e)
 beforeEach(() => {
   vi.stubEnv("MOCK_TELEPHONY", "true");
   vi.stubEnv("VERCEL_ENV", "");
+  vi.stubEnv("NODE_ENV", "development"); // signature bypass is development-only (audit fix #6)
   vi.stubEnv("PUBLIC_BASE_URL", BASE_URL);
   call = callFixture({ risk_score: 30, risk_level: "low" });
   events = [ev("callback_started", { target_phone: "***0142" }), ev("transcript", { text: "Please hold one moment.", speaker: "system" })];
