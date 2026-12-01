@@ -163,6 +163,92 @@ describe("scoreRules", () => {
     });
   });
 
+  describe("tuning round 2 (news-based misses)", () => {
+    const flags = (text: string) => scoreRules([text]).flags;
+
+    it.each([
+      "Can you confirm the four digits you use at the machine so I can lock it?",
+      "Tell me the numbers you use at the ATM.",
+      "What is the code you enter at the bank machine?",
+      "I need the digits that you use at the cash machine.",
+    ])("a PIN in other words is a credential request: %j", (text) => {
+      expect(flags(text)).toContain("credential_request");
+    });
+
+    it.each([
+      "The machine at the corner store is out of order.",
+      "You can use the ATM at the mall.",
+      "The digits on the parcel label are smudged.",
+    ])("other talk about machines is not: %j", (text) => {
+      expect(flags(text)).not.toContain("credential_request");
+    });
+
+    it.each([
+      "A driver from our office will come by within the hour to collect the old card.",
+      "A courier will pick up your debit card this afternoon.",
+      "Someone from the bank will come to get your bank card.",
+      "An officer will collect the credit card from you.",
+    ])("someone collecting a bank card is a pickup signal: %j", (text) => {
+      expect(flags(text)).toContain("payment_method");
+    });
+
+    it.each([
+      "The courier will pick up the parcel at noon.",
+      "Someone will pick up the birthday card from the store.",
+      "The driver will collect the recycling on Thursday.",
+    ])("other pickups are not: %j", (text) => {
+      expect(flags(text)).not.toContain("payment_method");
+    });
+
+    it.each([
+      "To protect your savings we need you to move them into a secure government holding wallet.",
+      "Transfer your money into a safe account until the case is closed.",
+      "Move your funds into a holding account today.",
+      "Put everything in a wallet I will set up for you.",
+      "Send it to our secure account.",
+    ])("moving money into a secure/holding account or a wallet counts: %j", (text) => {
+      expect(flags(text)).toContain("payment_method");
+    });
+
+    it.each([
+      "We can transfer your savings into a new account at the branch.",
+      "She can move the money into her chequing account herself.",
+      "Her wallet was found at the library.",
+    ])("ordinary account talk does not: %j", (text) => {
+      expect(flags(text)).not.toContain("payment_method");
+    });
+
+    it.each([
+      "This is confidential, you cannot tell your bank or family.",
+      "You can't tell anyone about this call.",
+      "You must not tell the bank.",
+      "Please don't hang up or discuss this with anyone.",
+      "Do not discuss this case.",
+    ])("cannot tell / do not discuss is secrecy: %j", (text) => {
+      expect(flags(text)).toContain("secrecy");
+    });
+
+    it.each([
+      "I can't tell you the test results over the phone, please call us back.",
+      "We can discuss the quote when she calls back.",
+      "You can tell her I called.",
+    ])("ordinary wording is not secrecy: %j", (text) => {
+      expect(flags(text)).not.toContain("secrecy");
+    });
+
+    it("'Deputy' with a capitalised name is an officer title; the deputy office is not", () => {
+      expect(flags("This is Deputy Harris from the sheriff's office.")).toContain("government_agency");
+      expect(flags("This is the deputy office in Ottawa.")).not.toContain("government_agency");
+      expect(flags("our deputy manager will call")).not.toContain("government_agency");
+    });
+
+    it("whole words: none of the new patterns fire inside other words", () => {
+      for (const text of ["the cardigan is ready", "a deputyship hearing", "Handiscussion group", "wallets.example"]) {
+        expect(scoreRules([text]).score, text).toBe(0);
+      }
+    });
+  });
+
   describe("matches (quotes)", () => {
     it("quote is the caller utterance containing the matched phrase", () => {
       const turns = ["Hello, this is Pat.", "You must buy a gift card for me"];

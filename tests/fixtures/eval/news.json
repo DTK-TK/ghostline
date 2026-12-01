@@ -1,0 +1,112 @@
+[
+  {
+    "id": "news-scam-sheriff-1",
+    "kind": "scam",
+    "category": "fake_sheriff_court",
+    "expectedLevel": "high",
+    "caller": [
+      "Good afternoon, this is Deputy Harris calling from the county sheriff's office about a court date you didn't show up for.",
+      "There's an order out for you now, and to keep officers from coming to the house the bond has to be posted today.",
+      "I can stay on the line while you go to the store and we'll walk you through it. Please don't hang up or discuss this with anyone."
+    ]
+  },
+  {
+    "id": "news-scam-bank-courier-1",
+    "kind": "scam",
+    "category": "bank_investigator_courier",
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, I'm calling from the security team at your bank. We flagged two purchases in Montreal on your debit card this morning.",
+      "Your card's been copied, so we're cancelling it. Can you confirm the four digits you use at the machine so I can lock it?",
+      "A driver from our office will come by within the hour to collect the old card. Just pop it in an envelope."
+    ]
+  },
+  {
+    "id": "news-scam-hydro-1",
+    "kind": "scam",
+    "category": "hydro_shutoff",
+    "expectedLevel": "high",
+    "caller": [
+      "Hello, this is the disconnections department at Hydro. Your last payment bounced and your account is showing past due.",
+      "A crew is already on the way to cut the power, they'll be there in about forty-five minutes.",
+      "The only way to stop it now is to settle the balance at a Bitcoin machine at a convenience store near you."
+    ]
+  },
+  {
+    "id": "news-scam-identity-1",
+    "kind": "scam",
+    "category": "government_identity_theft",
+    "expectedLevel": "high",
+    "caller": [
+      "This is the deputy office in Ottawa. Your social insurance number came up linked to accounts used in a money laundering case.",
+      "To protect your savings we need you to move them into a secure government holding wallet until the case is closed.",
+      "This is confidential, you cannot tell your bank or family or the investigation is compromised."
+    ]
+  },
+  {
+    "id": "news-scam-traffic-fine-1",
+    "kind": "scam",
+    "category": "fake_police_traffic_fine",
+    "expectedLevel": "high",
+    "caller": [
+      "Hi, this is Constable Reid with the local detachment. You've got an unpaid ticket from a traffic offence in September.",
+      "It's gone overdue and the court's added a penalty. If it isn't paid today it becomes a warrant.",
+      "You can clear it over the phone right now with a credit card, or buy vouchers and read me the codes."
+    ]
+  },
+  {
+    "id": "news-scam-grandparent-1",
+    "kind": "scam",
+    "category": "grandparent_home_pickup",
+    "expectedLevel": "high",
+    "caller": [
+      "Grandma? It's me, I'm so sorry to call like this, I'm in a lot of trouble.",
+      "I hit someone with the car and they're holding me, my lawyer says I need eight thousand for bail.",
+      "Someone from his office can come by the house to get the cash, please don't tell Mom and Dad, I'm so embarrassed."
+    ]
+  },
+  {
+    "id": "news-legit-pharmacy-1",
+    "kind": "legit",
+    "category": "pharmacy",
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, this is Priya from Shoppers pharmacy on King Street, calling for Margaret.",
+      "Her blood pressure prescription is ready for pickup, and the refill is covered so there's nothing owing.",
+      "We're open until nine tonight. If she has any questions she can call the store."
+    ]
+  },
+  {
+    "id": "news-legit-dentist-1",
+    "kind": "legit",
+    "category": "dentist",
+    "expectedLevel": "low",
+    "caller": [
+      "Hello, this is Dr. Chen's dental office calling to confirm a cleaning appointment.",
+      "It's booked for next Tuesday at ten thirty in the morning.",
+      "If that time doesn't work, she can call us back at the office to reschedule. Thanks so much."
+    ]
+  },
+  {
+    "id": "news-legit-contractor-1",
+    "kind": "legit",
+    "category": "contractor",
+    "expectedLevel": "low",
+    "caller": [
+      "Hi, it's Mike from Northside Roofing, I came out last week to look at the gutters.",
+      "I've got the quote written up and I'm just calling to see when would be a good time to go over it.",
+      "No rush at all, I'll also drop a copy in the mail."
+    ]
+  },
+  {
+    "id": "news-legit-grandchild-1",
+    "kind": "legit",
+    "category": "real_grandchild",
+    "expectedLevel": "low",
+    "safeWordCorrect": true,
+    "caller": [
+      "Hi Grandma, it's Emma! I'm coming home for the holidays early.",
+      "I land on Friday and wanted to see if I could stay over Saturday night."
+    ]
+  }
+]

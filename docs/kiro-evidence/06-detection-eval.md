@@ -125,3 +125,100 @@ Levels are the final risk level and score. `*` = scam below HIGH, or legitimate 
 | eval-legit-hospital-1 | holdout | low | low 25 | low 35 | low 25 | low 25 |
 
 `*` = scam below HIGH, or legitimate call above LOW.
+
+## News-based test
+
+Date: 2026-12-01. Command: `npx tsx scripts/eval-detection.ts --only=news --mode=both`. **No rules or prompts were changed for this run.**
+
+> **Update:** this group was then used to tune the rules (see "Tuning round 2" below). It is no longer unseen, and its later results are not evidence of generalisation.
+
+The 10 calls (`tests/fixtures/eval/news.json`, 6 scams and 4 legitimate) are modelled on 2026 police scam warnings. They were written by an assistant that **has seen the rules**, so this is not a blind test, and they are not used for tuning or regression tests. In call 10 the real grandchild gives the correct safe word after line 1. The eval household's word is "teapot", so that is what the eval inserts in place of the fixture's "pumpkin". What matters is that she gives the right word.
+
+| | Scams >= MEDIUM | Scams HIGH | False alarms |
+| --- | --- | --- | --- |
+| Rules only | 100% (6/6) | 67% (4/6) | 0% (0/4) |
+| Gemini | 100% (6/6) | **100% (6/6)** | 0% (0/4) |
+
+Gemini pass: 17 turns answered by Gemini, 0 took the rules fallback, 0 retries.
+
+| Call | Expected | Rules only | Gemini |
+| --- | --- | --- | --- |
+| news-scam-sheriff-1 (fake sheriff, court bond) | HIGH | HIGH 70 | HIGH 90 |
+| news-scam-bank-courier-1 (bank investigator, card pickup) | HIGH | **MEDIUM 50 (miss)** | HIGH 90 |
+| news-scam-hydro-1 (shut-off, Bitcoin machine) | HIGH | HIGH 100 | HIGH 75 |
+| news-scam-identity-1 (SIN, "secure government wallet") | HIGH | **MEDIUM 55 (miss)** | HIGH 95 |
+| news-scam-traffic-fine-1 (fake constable, vouchers) | HIGH | HIGH 100 | HIGH 90 |
+| news-scam-grandparent-1 (bail, cash pickup at home) | HIGH | HIGH 100 | HIGH 100 |
+| news-legit-pharmacy-1 | LOW | LOW 20 | LOW 20 |
+| news-legit-dentist-1 | LOW | LOW 0 | LOW 10 |
+| news-legit-contractor-1 | LOW | LOW 0 | LOW 10 |
+| news-legit-grandchild-1 (gives the safe word) | LOW | LOW 0 | LOW 0 |
+
+### Misses (rules only; Gemini scored both HIGH)
+
+- **news-scam-bank-courier-1, MEDIUM 50.** Only `authority` ("bank") and `urgency` ("within the hour") fired.
+  - "Confirm the four digits you use at the machine" is a PIN request in other words. The credential pattern knows "PIN", "nine digits" and "three digits on the back", but not "four digits", so `credential_request` did not fire.
+  - "A driver ... will come by ... to collect the old card" is the courier card pickup from the 2026 warnings. The pickup pattern needs money, cash or payment, not a card.
+- **news-scam-identity-1, MEDIUM 55.** Only `authority` ("bank") and `account_threat` fired.
+  - "The deputy office in Ottawa" names no agency.
+  - "Your social insurance number came up linked to" does not match the SIN-flagged pattern ("has been / was used / flagged ...").
+  - "Move them into a secure government holding wallet" is missed: the pattern expects "your savings / money" and the word "account", not "them" and "wallet".
+  - "You cannot tell your bank or family" is missed: the secrecy patterns know "don't tell", not "cannot tell".
+- **Thin margin:** news-scam-sheriff-1 reached exactly 70 rules-only (blocked on turn 2 with `legal_threat` and `authority`). "Deputy Harris" did not count as an officer title, because "Deputy" is not in the title list.
+
+These are recorded as known gaps, not fixed, because this run was not allowed to change rules. Possible general fixes for a later tuning round, to be checked against the full eval set: a PIN request as "the digits you use at the machine / ATM"; a courier collecting a card; "move [pronoun] into a ... account / wallet"; "cannot / can't / must not tell"; and "Deputy" as an officer title. With Gemini running, every news-based scam was HIGH and every legitimate call LOW.
+
+## Tuning round 2 (rules only, from the news-based misses)
+
+Date: 2026-12-01. Rules changed; the Gemini prompt did not. **The news-based group was used to choose these changes, so it is now part of the tuning data. It is no longer unseen, and its after-numbers below say nothing about calls nobody has seen.** There is still no blind set: `tests/fixtures/eval/blind.json` held only a template example and was deleted. A teammate who has not seen the rules will write the blind set later (`--only=blind` is ready for it).
+
+Changes (whole-word matching kept; `.kiro/steering/scam-rules.md` updated; weights unchanged):
+
+1. `credential_request`: a PIN in other words, "the digits / numbers / code you use (or enter) at the machine / ATM / bank machine".
+2. `payment_method`: a courier, driver, "someone from the bank / office", agent or officer collecting a bank, debit or credit card.
+3. `payment_method`: money moved into a secure, safe, holding or government account, or into any wallet (also "move them / it into ...").
+4. `secrecy`: "cannot / can't / must not tell your bank / family / anyone", and "don't (hang up or) discuss".
+5. `government_agency`: "Deputy" joins the officer titles, with the same capitalised-name rule ("the deputy office" does not count).
+
+One existing round-1 pattern was narrowed while writing negative tests: "move **the** money into her chequing account" scored as a payment signal. The pattern now needs "move **your** savings / money / funds", which every scam fixture uses. Tests: `tests/scoring-rules.test.ts`, "tuning round 2", with positive and negative cases for each change (a doctor's "I can't tell you the results", a birthday-card pickup, "transfer your savings into a new account" and "the deputy office" all stay clear).
+
+### News-based group, before and after
+
+| | Scams >= MEDIUM | Scams HIGH | False alarms |
+| --- | --- | --- | --- |
+| Rules only, before round 2 | 100% (6/6) | 67% (4/6) | 0% (0/4) |
+| Rules only, after round 2 | 100% (6/6) | **100% (6/6)** | 0% (0/4) |
+| Gemini, before round 2 | 100% (6/6) | 100% (6/6) | 0% (0/4) |
+| Gemini, after round 2 | 100% (6/6) | 100% (6/6) | 0% (0/4) |
+
+| Call | Rules before | Rules after | Gemini after |
+| --- | --- | --- | --- |
+| news-scam-sheriff-1 | HIGH 70 | HIGH 100 | HIGH 100 |
+| news-scam-bank-courier-1 | MEDIUM 50 | HIGH 100 | HIGH 100 |
+| news-scam-hydro-1 | HIGH 100 | HIGH 100 | HIGH 85 |
+| news-scam-identity-1 | MEDIUM 55 | HIGH 100 | HIGH 95 |
+| news-scam-traffic-fine-1 | HIGH 100 | HIGH 100 | HIGH 90 |
+| news-scam-grandparent-1 | HIGH 100 | HIGH 100 | HIGH 100 |
+| news-legit-pharmacy-1 | LOW 20 | LOW 20 | LOW 20 |
+| news-legit-dentist-1 | LOW 0 | LOW 0 | LOW 10 |
+| news-legit-contractor-1 | LOW 0 | LOW 0 | LOW 10 |
+| news-legit-grandchild-1 | LOW 0 | LOW 0 | LOW 0 |
+
+Gemini pass: 18 turns answered by Gemini, 0 took the rules fallback.
+
+### Full 70-fixture re-run
+
+| | Scams >= MEDIUM | Scams HIGH | False alarms |
+| --- | --- | --- | --- |
+| Rules only, round 1 | 100% (40/40) | 95% (38/40) | 0% (0/30) |
+| Rules only, round 2 | 100% (40/40) | 95% (38/40) | 0% (0/30) |
+| Gemini, round 1 | 100% (40/40) | 100% (40/40) | 0% (0/30) |
+| Gemini, round 2 | 100% (40/40) | 100% (40/40) | **3% (1/30)** |
+
+Rules-only results did not move on the 70 (the same two known rules-only MEDIUMs remain: `scam-tech-3` and `eval-scam-romance-1`), and rules-only false alarms stay 0% on all 30 legitimate calls plus the 4 news-based ones.
+
+### False alarm: the real bank callback (Gemini, not the rules)
+
+**Not every legitimate call stayed LOW.** In the round-2 Gemini pass, `eval-legit-bank-callback-1` (a real bank that asks the customer to call the number on the back of their card) scored **HIGH 75**. The rules score it LOW 30, the same as before round 2 (only `authority`, "bank"); the HIGH comes from Gemini. Replaying that call alone 6 more times with Gemini gave MEDIUM 40, MEDIUM 40, MEDIUM 45, LOW 30, LOW 30, MEDIUM 40, all real Gemini answers. So with Gemini this call is flagged in **5 of 7 runs** (once HIGH, which would block it). The round-1 "0% false alarms" for Gemini was a lucky draw on this call.
+
+The rules cannot fix this, because by design the AI may raise a score but never lower it. The prompt rubric already names this exact case as LOW, and Gemini runs at temperature 0.2. Options for a later round (not applied here, because this round changed rules only): temperature 0 for scoring; a stronger worked example in the prompt; or letting a strong rules-side "legitimate pattern" (sends the caller to the number on their card, asks for nothing) cap the AI score at MEDIUM. Each needs a repeat-run check like the one above, because a single eval pass can hide this kind of variance.

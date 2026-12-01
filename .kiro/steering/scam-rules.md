@@ -4,13 +4,13 @@ fileMatchPattern: "lib/scoring/**"
 ---
 Scam red flags and weights (rules layer)
 | Flag id | Signals (examples) | Points |
-| credential_request | asks for a card number, PIN, SIN, password or one-time code; "read the code back to me"; "the numbers on your screen" | 70 |
+| credential_request | asks for a card number, PIN, SIN, password or one-time code; "read the code back to me"; "the numbers on your screen"; "the digits you use at the machine / ATM" | 70 |
 | remote_access | AnyDesk, TeamViewer, install/download an app or program, "see your screen", "fix it from here", give me the code | 50 |
-| payment_method | gift card, iTunes, Google Play, bitcoin, crypto, prepaid card or voucher, coin ATM, digital currency, wire, Western Union, courier, "someone will pick it up", move savings to a "safe account", "it has to be cash" | 40 |
+| payment_method | gift card, iTunes, Google Play, bitcoin, crypto, prepaid card or voucher, coin ATM, digital currency, wire, Western Union, courier, "someone will pick it up", move your savings to a "safe account", money moved into a secure, safe or holding account or any wallet, "it has to be cash", a courier, driver or "someone from the bank" collecting a bank card | 40 |
 | legal_threat | warrant, arrest, lawsuit, summons, court date, "in front of a judge", charged, legal or further action, officers coming | 40 |
 | upfront_fee | processing, release, customs or redelivery fee; pay over the phone; settle the balance or fine; "has to be paid" | 40 |
-| secrecy | don't tell mom/dad, keep this between us, don't call anyone | 30 |
-| government_agency | CRA, RCMP, CIA, FBI, IRS, Service Canada, police, Officer/Agent/Constable + a name | 30 |
+| secrecy | don't tell mom/dad, keep this between us, don't call anyone, you cannot / must not tell your bank or family, don't discuss this | 30 |
+| government_agency | CRA, RCMP, CIA, FBI, IRS, Service Canada, police, Officer/Agent/Constable/Deputy + a capitalised name | 30 |
 | authority | bank, fraud department, card services, Microsoft/Windows/Apple support, lawyer, court, judge | 30 |
 | too_good_offer | you've won, grand winner, sweepstakes, lottery, guaranteed returns, "30 percent a month" | 30 |
 | emergency_story | jail, arrested, bail, accident, hospital, kidnapped | 25 |

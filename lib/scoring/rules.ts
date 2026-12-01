@@ -47,6 +47,8 @@ export const RULES: RuleFlag[] = [
       /\b(?:texted|sent)\s+you\s+a\s+(?:\w+[- ])?code\b/i,
       /\b(?:numbers?|code|digits)\s+(?:that\s+)?(?:just\s+)?(?:popped\s+up|appeared|showed\s+up)\s+on\s+your\s+screen/i,
       /\bread\s+(?:it|them|that|those|the\s+code)\s+back\s+to\s+me\b/i,
+      // A PIN in other words: "the four digits you use at the machine".
+      /\b(?:digits|numbers|number|code)\s+(?:that\s+)?you\s+(?:use|enter|type|put\s+in|punch\s+in)\s+at\s+the\s+(?:machine|atm|bank\s+machine|cash\s+machine|bank)\b/i,
     ],
   },
   {
@@ -82,8 +84,14 @@ export const RULES: RuleFlag[] = [
       /\b(?:prepaid|store)\s+(?:cards?|vouchers?|credit)\b/i,
       /\b(?:coin|bitcoin|crypto)\s+(?:atm|machine)\b/i,
       /\bdigital\s+(?:currency|coins?)\b/i,
-      /\bmove\s+(?:your|the|all\s+your)\s+(?:savings|money|funds)\s+(?:to|into|onto)\b/i,
-      /\b(?:secure|safe|safety|protected)\s+(?:government\s+)?account\b/i,
+      // "your" only: a caller telling the senior to move their money. "Move the
+      // money into her chequing account" is ordinary and does not count.
+      /\bmove\s+(?:your|all\s+your)\s+(?:savings|money|funds)\s+(?:to|into|onto)\b/i,
+      /\b(?:secure|safe|safety|protected|holding)\s+(?:government\s+)?(?:holding\s+)?(?:account|wallet)\b/i,
+      // Moving money into a "secure / safe / holding" account, or into any wallet.
+      /\b(?:move|transfer|put|send)\s+(?:your|the|all\s+(?:of\s+)?your|them|it|everything)\s+(?:(?:savings|money|funds)\s+)?(?:to|into|onto|in)\s+(?:a|an|the|our)\s+(?:[\w-]+\s+){0,3}?(?:(?:secure|safe|safety|protected|holding|government)\s+(?:[\w-]+\s+){0,2}?(?:account|wallet)|wallet)\b/i,
+      // A courier, driver or "someone from the bank/office" collecting a bank card.
+      /\b(?:courier|driver|messenger|someone|somebody|a\s+man|a\s+woman|an\s+agent|an\s+officer)\b[^.?!]{0,60}\b(?:collect|pick\s+up|get)\s+(?:the|your|her|his)\s+(?:old\s+)?(?:bank\s+|debit\s+|credit\s+)?card\b/i,
       /\b(?:has|have|needs?)\s+to\s+be\s+(?:in\s+)?cash\b|\b(?:pay|bring|withdraw)\s+(?:it\s+)?(?:in\s+)?cash\b/i,
       /\bsend\s+(?:the\s+)?(?:money|cash)\s+(?:from|through|at|by)\b/i,
       /\b(?:pick\s+up|collect)\s+(?:the\s+)?(?:money|cash|payment)\b|\bcollect\s+it\s+from\s+you\b/i,
@@ -136,6 +144,9 @@ export const RULES: RuleFlag[] = [
       /don'?t\s+mention/i,
       /nobody\s+(else\s+)?needs?\s+to\s+know/i,
       /just\s+between\s+us/i,
+      // "You cannot tell your bank or family", "don't hang up or discuss this".
+      /\b(?:cannot|can\s+not|can['\u2019]?t|must\s+not|mustn['\u2019]?t|should\s+not|shouldn['\u2019]?t)\s+tell\s+(?:your|anyone|anybody|no\s*one|nobody|the\s+(?:bank|police|teller|family)|family|them)\b/i,
+      /\b(?:don['\u2019]?t|do\s+not)\s+(?:[\w']+\s+){0,3}?discuss\b/i,
     ],
   },
   {
@@ -157,7 +168,7 @@ export const RULES: RuleFlag[] = [
       /\bborder\s+services\b|\bimmigration\s+(?:canada|department|office)\b/i,
       /\blaw\s+enforcement\b/i,
       /\bfederal\s+(?:agent|agency|matter|investigation)\b/i,
-      /\b(?:[Cc]onstable|[Ss]ergeant|[Aa]gent|[Oo]fficer|[Dd]etective|[Ii]nspector)\s+[A-Z][a-z]+/,
+      /\b(?:[Cc]onstable|[Ss]ergeant|[Aa]gent|[Oo]fficer|[Dd]etective|[Ii]nspector|[Dd]eputy)\s+[A-Z][a-z]+/,
     ],
   },
   {

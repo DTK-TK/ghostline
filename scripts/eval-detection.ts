@@ -9,7 +9,14 @@
  * scripts/eval/memory-db.ts): nothing reaches Supabase, no SMS, no calls.
  *
  *   npx tsx scripts/eval-detection.ts [--mode=both|rules|gemini] [--gap=5000]
- *       [--hide-holdout] [--label=before] [--report=docs/file.md] [--only=eval|core|all]
+ *       [--hide-holdout] [--label=before] [--report=docs/file.md] [--only=eval|core|all|blind|news]
+ *
+ *   --only=blind    only tests/fixtures/eval/blind.json: calls written by someone
+ *                   who has not seen the rules. "all" means the 70 core and eval
+ *                   fixtures and does not include them.
+ *   --only=news     only tests/fixtures/eval/news.json: calls modelled on 2026
+ *                   police scam warnings, written by an assistant that HAS seen
+ *                   the rules (so not blind).
  *
  *   --gap           ms between Gemini turns (free-tier per-minute quota). Default 5000.
  *   --hide-holdout  print holdout totals only, never per-fixture holdout rows
@@ -37,12 +44,14 @@ interface Fixture {
   expectedLevel: Level;
   safeWordCorrect?: boolean;
   holdout?: boolean;
+  /** Only in blind.json, where scams and legitimate calls share one file. */
+  kind?: "scam" | "legit";
 }
 
 interface FixtureResult {
   id: string;
   kind: "scam" | "legit";
-  set: "core" | "eval";
+  set: "core" | "eval" | "blind" | "news";
   holdout: boolean;
   expected: Level;
   /** Final risk level at the end of the call, or null when not run. */
@@ -79,9 +88,19 @@ const arg = (k: string, d: string) => args.get(k) ?? d;
 const EVAL_SAFE_WORD = "teapot";
 const ENDED = ["scam_blocked", "completed", "verified", "transferring", "time_wasted"];
 
-function loadFixtures(only: string): Array<Fixture & { kind: "scam" | "legit"; set: "core" | "eval" }> {
+function loadFixtures(only: string): Array<Fixture & { kind: "scam" | "legit"; set: "core" | "eval" | "blind" | "news" }> {
   const read = (p: string) => JSON.parse(readFileSync(join(ROOT, p), "utf8")) as Fixture[];
-  const out: Array<Fixture & { kind: "scam" | "legit"; set: "core" | "eval" }> = [];
+  const out: Array<Fixture & { kind: "scam" | "legit"; set: "core" | "eval" | "blind" | "news" }> = [];
+  if (only === "blind" || only === "news") {
+    if (!existsSync(join(ROOT, `tests/fixtures/eval/${only}.json`))) {
+      throw new Error(`tests/fixtures/eval/${only}.json does not exist yet`);
+    }
+    for (const f of read(`tests/fixtures/eval/${only}.json`)) {
+      if (f.kind !== "scam" && f.kind !== "legit") throw new Error(`${only} fixture ${f.id}: kind must be scam or legit`);
+      out.push({ ...f, kind: f.kind, set: only });
+    }
+    return out;
+  }
   if (only !== "eval") {
     for (const f of read("tests/fixtures/scams.json")) out.push({ ...f, kind: "scam", set: "core" });
     for (const f of read("tests/fixtures/legitimate.json")) out.push({ ...f, kind: "legit", set: "core" });
@@ -143,7 +162,10 @@ async function runPass(mode: Mode, outFile: string, label: string, gapMs: number
     created_at: "2026-01-01T00:00:00.000Z",
   } as never);
 
-  const fixtures = loadFixtures(only);
+  // --id=a,b replays only those fixtures (for repeat checks on one call).
+  const ids = args.get("id")?.split(",");
+  const fixtures = loadFixtures(only).filter((f) => !ids || ids.includes(f.id));
+  if (fixtures.length === 0) throw new Error("no fixture matches --id");
   const results: FixtureResult[] = [];
   let consecutive429 = 0;
   let backedOff = false;
@@ -240,12 +262,15 @@ function metrics(rs: FixtureResult[]): Metrics {
 }
 
 function groups(rs: FixtureResult[]): Array<[string, FixtureResult[]]> {
-  return [
-    ["Core 30", rs.filter((r) => r.set === "core")],
-    ["Eval tuning (30)", rs.filter((r) => r.set === "eval" && !r.holdout)],
-    ["Eval holdout (10)", rs.filter((r) => r.set === "eval" && r.holdout)],
-    ["All 70", rs],
+  const all: Array<[string, FixtureResult[]]> = [
+    ["Core", rs.filter((r) => r.set === "core")],
+    ["Eval tuning", rs.filter((r) => r.set === "eval" && !r.holdout)],
+    ["Eval holdout", rs.filter((r) => r.set === "eval" && r.holdout)],
+    ["Blind", rs.filter((r) => r.set === "blind")],
+    ["News-based", rs.filter((r) => r.set === "news")],
   ];
+  const present = all.filter(([, g]) => g.length > 0).map(([n, g]) => [`${n} (${g.length})`, g] as [string, FixtureResult[]]);
+  return present.length > 1 ? [...present, [`All ${rs.length}`, rs]] : present;
 }
 
 export function renderReport(passes: PassResult[], hideHoldout: boolean): string {
@@ -283,7 +308,7 @@ export function renderReport(passes: PassResult[], hideHoldout: boolean): string
       const miss = (r.kind === "scam" && r.level !== "high") || (r.kind === "legit" && r.level !== "low");
       return `${r.level} ${r.score}${miss ? " *" : ""}`;
     });
-    const set = first.set === "core" ? "core" : first.holdout ? "holdout" : "tuning";
+    const set = first.set === "eval" ? (first.holdout ? "holdout" : "tuning") : first.set;
     out.push(`| ${id} | ${set} | ${first.expected} | ${cells.join(" | ")} |`);
   }
   if (hideHoldout) out.push("", "_Holdout rows hidden (--hide-holdout); only their totals are shown._");
@@ -325,6 +350,7 @@ async function main() {
     const childArgs = [
       "--yes", "tsx", "--tsconfig", join(ROOT, "tsconfig.eval.json"), __filename,
       "--child", `--mode=${m}`, `--out=${outFile}`, `--label=${label}`, `--gap=${gap}`, `--only=${only}`,
+      ...(args.has("id") ? [`--id=${args.get("id")}`] : []),
       ...(args.has("hide-holdout") ? ["--hide-holdout"] : []),
     ];
     const r = spawnSync("npx", childArgs, { stdio: "inherit", cwd: ROOT, shell: process.platform === "win32" });
