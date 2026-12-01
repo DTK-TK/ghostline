@@ -18,6 +18,7 @@ import { scoreRules, type RulesResult } from "@/lib/scoring/rules";
 import { filterKnownFlags } from "@/lib/scoring/known-flags";
 import { extractAmount, extractPaymentMethod } from "@/lib/extract-evidence";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
+import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
 import { ENTRY_LINE, GRANDMOTHER_LINES } from "@/lib/time-waster";
 
 // ---------------------------------------------------------------------------
@@ -370,14 +371,14 @@ function getScriptedReply(
   return SCRIPTED_REPLIES[turnIndex % SCRIPTED_REPLIES.length]!;
 }
 
+/**
+ * A person's name from "it's Emma", "I'm Emma", "this is Emma" or "my name is
+ * Emma" (audit fix #11b: "I'm in trouble" is not a name), else an
+ * organisation from "this is the <org>", "calling from <org>" or "with <org>".
+ */
 function extractIdentity(text: string): string | null {
-  const patterns = [
-    /(?:i'?m|this is|my name is)\s+([a-z]+(?:\s+[a-z]+)?)/i,
-    /(?:calling from|with)\s+([a-z]+(?:\s+[a-z]+)?)/i,
-  ];
-  for (const pattern of patterns) {
-    const match = pattern.exec(text);
-    if (match?.[1]) return match[1].trim();
-  }
-  return null;
+  const name = extractClaimedName(text);
+  if (name) return name;
+  const org = /(?:this is|calling from|with)\s+(?:the\s+)?([a-z]+(?:\s+[a-z]+)?)/i.exec(text);
+  return cleanClaimedName(org?.[1]);
 }

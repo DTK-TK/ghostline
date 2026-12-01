@@ -614,6 +614,20 @@ export async function createFraudReport(insert: FraudReportInsert): Promise<Frau
   return FraudReportSchema.parse(data);
 }
 
+export async function updateFraudReport(
+  callId: string,
+  patch: { report: Record<string, unknown> },
+): Promise<FraudReportRow> {
+  const { data, error } = await adminDb()
+    .from("fraud_reports")
+    .update({ report: patch.report })
+    .eq("call_id", callId)
+    .select()
+    .single();
+  if (error) throw error;
+  return FraudReportSchema.parse(data);
+}
+
 export async function getFraudReport(callId: string): Promise<FraudReportRow | null> {
   const { data, error } = await adminDb()
     .from("fraud_reports")

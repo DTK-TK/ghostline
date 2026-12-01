@@ -41,7 +41,7 @@ export function LiveCall({ simulator = null }: { simulator?: { scenarios: Scenar
         <span>{conn.label}</span>
       </div>
 
-      <div id="simulate-slot">{simulator ? <SimulateButton scenarios={simulator.scenarios} /> : null}</div>
+      <div id="simulate-slot">{simulator ? <SimulateButton scenarios={simulator.scenarios} onStart={polled.follow} /> : null}</div>
 
       {!call || !status ? (
         <Card>
@@ -66,7 +66,7 @@ export function LiveCall({ simulator = null }: { simulator?: { scenarios: Scenar
           <Card>
             <CardHeader>
               <CardTitle className="flex flex-wrap items-center gap-3 text-xl">
-                <span>{call.claimed_identity ?? "Unknown caller"}</span>
+                <span>{status.callerLabel}</span>
                 <span className="font-mono text-base font-normal text-muted-foreground">{call.from_number}</span>
                 {status.simulated ? (
                   <Badge variant="outline" className="h-auto px-3 py-1 text-base">

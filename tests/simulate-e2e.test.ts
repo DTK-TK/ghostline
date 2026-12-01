@@ -14,6 +14,7 @@ const mem = vi.hoisted(() => ({
   events: [] as Record<string, any>[],
   sms: [] as { to: string; body: string }[],
   reports: [] as string[],
+  timeWaster: false,
   seq: 0,
 }));
 
@@ -31,7 +32,9 @@ vi.mock("@/lib/db", async () => {
     family_name: "Sun",
     senior_phone: "+15550000000",
     safe_word_hash: safeWordHash,
-    time_waster_enabled: false,
+    get time_waster_enabled() {
+      return mem.timeWaster;
+    },
     is_demo: true,
     created_at: "2026-01-01T00:00:00.000Z",
   };
@@ -117,6 +120,7 @@ beforeEach(() => {
   mem.events = [];
   mem.sms = [];
   mem.reports = [];
+  mem.timeWaster = false;
   vi.stubEnv("AI_PROVIDER", "mock");
   vi.stubEnv("MOCK_TELEPHONY", "true");
   vi.stubEnv("VERCEL_ENV", "");
@@ -185,16 +189,19 @@ describe("grandparent (task 24, first half)", () => {
 
   it("stores one report for the call", async () => {
     const call = await run("grandparent");
-    expect(mem.reports).toEqual([call.id]);
+    // Built at the denial and rebuilt at the end (audit fix #15): always this call.
+    expect(new Set(mem.reports)).toEqual(new Set([call.id]));
   });
 
   it(
     "sends the checklist SMS to each family member",
     async () => {
-      // In "grandparent" the gift-card line is a wrong safe word answer. It is
-      // scanned in memory only, which sets calls.payment_method.
+      // The callback is denied after line 0. With the persona on, the gift-card
+      // line then reaches the engine and sets calls.payment_method. (With the
+      // persona off the call is blocked before the pitch.)
+      mem.timeWaster = true;
       await run("grandparent");
-      const checklist = mem.sms.filter((s) => s.body.startsWith("GHOSTLINE STEPS"));
+      const checklist = mem.sms.filter((s) => s.body.startsWith("SIMULATED: GHOSTLINE STEPS"));
       expect(checklist).toHaveLength(FAMILY.length);
     },
   );

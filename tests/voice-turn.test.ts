@@ -94,7 +94,7 @@ describe("POST /api/voice/turn: nextState to TwiML", () => {
 
     const xml = await (await turn()).text();
 
-    expect(parseTwiml(xml)).toEqual(["Dial", "Number"]);
+    expect(parseTwiml(xml)).toEqual(["Say", "Dial", "Number"]);
     expect(xml).toContain('callerId="+15550001111"');
     expect(xml).toContain("+15550000000</Number>");
   });
@@ -102,7 +102,7 @@ describe("POST /api/voice/turn: nextState to TwiML", () => {
   it("transferring: dials the senior", async () => {
     engineReturns("transferring");
 
-    expect(parseTwiml(await (await turn()).text())).toEqual(["Dial", "Number"]);
+    expect(parseTwiml(await (await turn()).text())).toEqual(["Say", "Dial", "Number"]);
   });
 
   it("scam_blocked: says the refusal line and hangs up without accusing", async () => {

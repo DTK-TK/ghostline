@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
 import { deriveLiveStatus } from "@/lib/live-status";
+import { SAFE_WORD_CHALLENGE } from "@/lib/safe-word-phase";
 import type { CallEventRow, CallRow } from "@/lib/db";
 
 const T0 = Date.parse("2026-01-01T00:00:00.000Z");
@@ -44,7 +45,7 @@ describe("deriveLiveStatus", () => {
   it("safe word: not asked, asked, passed, failed with attempts", () => {
     expect(deriveLiveStatus(call, [], T0).safeWord).toBe("not_asked");
 
-    const asked = [say(1, "system", "What is the family safe word?")];
+    const asked = [say(1, "system", SAFE_WORD_CHALLENGE)];
     expect(deriveLiveStatus(call, asked, T0)).toMatchObject({ safeWord: "asked", attempts: 0 });
 
     const passed = [...asked, attempt(2, true)];

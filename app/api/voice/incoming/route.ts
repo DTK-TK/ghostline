@@ -57,7 +57,7 @@ export async function POST(req: Request): Promise<Response> {
         state: "completed",
         outcome: "transferred",
       });
-      return twimlResponse(connectTwiml(household.senior_phone, twilioNumber));
+      return twimlResponse(connectTwiml(household.senior_phone, twilioNumber, baseUrl));
     }
 
     // Unknown caller: create the call record (idempotent on Twilio retries, so a retry

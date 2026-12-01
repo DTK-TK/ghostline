@@ -1,16 +1,19 @@
 "use client";
-
 /**
  * usePolledCall(callId, intervalMs)
  *
- * Polls GET /api/live. With callId null it follows the active call and locks
- * onto it once found. Events are merged by id (lib/merge-events.ts). Polling
- * stops after the ended call's final state was fetched, or on 401/404.
+ * Polls GET /api/live. With callId null it follows the active call, locks onto
+ * it, and keeps polling after it ends at a slower interval, so the next call
+ * or simulation shows up without a reload (audit fix #8). With a fixed callId
+ * it stops after the ended call's final state was fetched, or on 401/404.
+ *
+ * follow(id) switches to a call at once and clears the previous call's view
+ * (audit fix #8b). Events are merged by id (lib/merge-events.ts).
  */
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { initialFollow, stepFollow } from "@/lib/live-follow";
 import { mergeEvents } from "@/lib/merge-events";
-import { isReconnecting, shouldKeepPolling } from "@/lib/poll-state";
+import { isReconnecting } from "@/lib/poll-state";
 import type { LivePayload } from "@/lib/live-poll";
 import type { PublicCall, PublicEvent } from "@/lib/live-public";
 
@@ -25,62 +28,81 @@ export interface PolledCall {
   stopped: null | "unauthorized" | "not_found" | "ended";
 }
 
-export function usePolledCall(callId: string | null, intervalMs = 2000): PolledCall {
-  const [state, setState] = useState<PolledCall>({
-    call: null,
-    events: [],
-    reportId: null,
-    lastUpdated: null,
-    reconnecting: false,
-    stopped: null,
-  });
+const EMPTY: PolledCall = {
+  call: null,
+  events: [],
+  reportId: null,
+  lastUpdated: null,
+  reconnecting: false,
+  stopped: null,
+};
+
+export function usePolledCall(
+  callId: string | null,
+  intervalMs = 2000,
+): PolledCall & { follow: (callId: string) => void } {
+  const [state, setState] = useState<PolledCall>(EMPTY);
+  const [forced, setForced] = useState<string | null>(null);
+
+  /** Show this call now: the old call's transcript, flags, meter and status go. */
+  const follow = useCallback((id: string) => {
+    setState(EMPTY);
+    setForced(id);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
-    let endedFetches = 0;
-    let lockedId: string | null = callId;
-
-    const finish = (patch: Partial<PolledCall>) => setState((s) => ({ ...s, ...patch }));
+    const followActive = callId === null;
+    let track = initialFollow(forced ?? callId);
 
     const poll = async () => {
-      let next = true;
+      let delay: number | null = intervalMs;
       try {
-        const qs = lockedId ? `?callId=${encodeURIComponent(lockedId)}` : "";
+        const qs = track.lockedId ? `?callId=${encodeURIComponent(track.lockedId)}` : "";
         const res = await fetch(`/api/live${qs}`, { cache: "no-store" });
         if (cancelled) return;
         if (res.status === 401) {
-          finish({ stopped: "unauthorized" });
+          setState((s) => ({ ...s, stopped: "unauthorized" }));
           return;
         }
         if (res.status === 404 || res.status === 400) {
-          finish({ stopped: "not_found" });
+          // A followed call that vanished: a fixed page stops, the Live page asks for the active call.
+          if (followActive) {
+            track = { ...track, lockedId: null };
+            timer = setTimeout(poll, intervalMs);
+          } else {
+            setState((s) => ({ ...s, stopped: "not_found" }));
+          }
           return;
         }
         if (!res.ok) throw new Error(`status ${res.status}`);
         const data = (await res.json()) as LivePayload;
         if (cancelled) return;
         failures = 0;
-        if (data.call) {
-          lockedId = data.call.id;
-          if (data.call.ended_at) endedFetches += 1;
-          next = shouldKeepPolling(endedFetches);
-        }
-        setState((s) => ({
-          call: data.call ?? s.call,
-          events: data.call ? mergeEvents(s.call?.id === data.call.id ? s.events : [], data.events) : s.events,
-          reportId: data.reportId ?? (data.call && s.call?.id === data.call.id ? s.reportId : null),
-          lastUpdated: new Date(),
-          reconnecting: false,
-          stopped: next ? null : "ended",
-        }));
+        const step = stepFollow(track, data.call, followActive, intervalMs);
+        track = step.next;
+        delay = step.delayMs;
+        setState((s) => {
+          const base = step.resetView ? EMPTY : s;
+          return {
+            call: data.call ?? base.call,
+            events: data.call
+              ? mergeEvents(base.call?.id === data.call.id ? base.events : [], data.events)
+              : base.events,
+            reportId: data.reportId ?? (data.call && base.call?.id === data.call.id ? base.reportId : null),
+            lastUpdated: new Date(),
+            reconnecting: false,
+            stopped: delay === null ? "ended" : null,
+          };
+        });
       } catch {
         if (cancelled) return;
         failures += 1;
         if (isReconnecting(failures)) setState((s) => ({ ...s, reconnecting: true }));
       }
-      if (next && !cancelled) timer = setTimeout(poll, intervalMs);
+      if (delay !== null && !cancelled) timer = setTimeout(poll, delay);
     };
 
     void poll();
@@ -88,7 +110,7 @@ export function usePolledCall(callId: string | null, intervalMs = 2000): PolledC
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [callId, intervalMs]);
+  }, [callId, forced, intervalMs]);
 
-  return state;
+  return { ...state, follow };
 }

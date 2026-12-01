@@ -43,7 +43,8 @@ afterEach(() => {
 
 describe("POST /api/voice/status", () => {
   it.each([
-    ["completed", "completed", "transferred"],
+    // Audit fix #13: a call still screening that ends was dropped, not transferred.
+    ["completed", "completed", "dropped"],
     ["busy", "completed", "dropped"],
     ["failed", "failed", "unknown"],
     ["no-answer", "completed", "dropped"],
@@ -132,7 +133,7 @@ describe("POST /api/voice/status", () => {
       expect(db.appendEvent).not.toHaveBeenCalled();
       expect(db.updateCall).toHaveBeenCalledWith(
         "CA_TEST_0001",
-        expect.objectContaining({ outcome: "transferred" }),
+        expect.objectContaining({ outcome: "dropped" }),
       );
     });
   });
@@ -200,7 +201,7 @@ describe("POST /api/voice/status", () => {
       expect(res.status).toBe(204);
       expect(alerts.sendAlerts).toHaveBeenCalledTimes(1);
       expect(alerts.sendAlerts.mock.calls[0]![0]).toMatchObject({ level: "high" });
-      expect(report.buildAndStoreReport).toHaveBeenCalledWith(callFixture().id);
+      expect(report.buildAndStoreReport).toHaveBeenCalledWith(callFixture().id, { rebuild: true });
     });
 
     it("low: no alert content and no report", async () => {

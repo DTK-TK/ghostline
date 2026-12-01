@@ -59,7 +59,7 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
       <Card>
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-3 text-xl">
-            <span>{call.claimed_identity ?? "Unknown caller"}</span>
+            <span>{status.callerLabel}</span>
             <span className="font-mono text-base font-normal text-muted-foreground">{call.from_number}</span>
             {status.simulated ? (
               <Badge variant="outline" className="h-auto px-3 py-1 text-base">

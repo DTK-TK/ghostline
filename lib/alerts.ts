@@ -123,8 +123,11 @@ export function buildChecklistSms(
   contactName: string | null | undefined,
   paymentMethod: string | null | undefined,
   link: string,
+  opts: { simulated?: boolean } = {},
 ): string {
   const branch = paymentBranch(paymentMethod);
+  // Audit fix #12: the same marker as the risk alert; it counts toward the limit.
+  const prefix = opts.simulated ? "SIMULATED: " : "";
   const family = fieldForSms(familyName, 20, "");
   const suffix = ` ${link}`;
   let max = 30;
@@ -132,7 +135,7 @@ export function buildChecklistSms(
   for (;;) {
     const contact = fieldForSms(contactName, max, "a family member");
     text =
-      `GHOSTLINE STEPS${family ? ` (${family} home)` : ""}: ` +
+      `${prefix}GHOSTLINE STEPS${family ? ` (${family} home)` : ""}: ` +
       `1) Call ${contact} first. 2) Send no more money. ` +
       `3) ${STEP_3[branch]} 4) Keep receipts and this link.`;
     if (text.length + suffix.length <= SMS_MAX || max <= 6) break;
@@ -173,7 +176,9 @@ export async function sendAlerts(context: AlertContext): Promise<void> {
     }
   }
   const checklistBody = paymentMethod
-    ? buildChecklistSms(household.family_name, contactName, paymentMethod, dashboardUrl)
+    ? buildChecklistSms(household.family_name, contactName, paymentMethod, dashboardUrl, {
+        simulated: call.is_simulated,
+      })
     : null;
 
   for (const member of recipients) {

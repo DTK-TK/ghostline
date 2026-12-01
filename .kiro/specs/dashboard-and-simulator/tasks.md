@@ -196,6 +196,26 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
     appears in the Mock Inbox; no full number in the server log._
   - _MVP, build item 14: Mock inbox shows alerts and masks numbers._
 
+- [x] **26. Audit fix #25: simulated calls show the family check and real time wasted.** The grandparent scenario
+  starts the callback check after its first line and records a scripted "denied" (Press 1) through the real
+  `recordCallbackResult`; the grandchild scenario records "confirmed". HIGH scenarios carry three extra caller
+  lines, so with the persona on there are at least three persona turns, and at the end the simulator writes the
+  time-waster exit event (`caller_hung_up`) before finalizing. No call is placed.
+  - _Proof: `tests/audit-25-simulator.test.ts`._
+  - _MVP, audit fix #25: /live showed "Family check: not started" and a frozen or empty "Scammer time wasted"._
+- [x] **27. Audit fix #8: /live keeps working after a call ends.** `usePolledCall(null)` no longer stops. Once the
+  shown call has ended and its final state was fetched twice, it asks for the household's active call again at a
+  slower interval (`IDLE_POLL_MS`, 6 s), so a new call or simulation appears without a reload. A call details page
+  (fixed id) still stops. The rules are pure, in `lib/live-follow.ts`.
+  - _Proof: `tests/audit-08-live-follow.test.ts`._
+  - _MVP, audit fix #8: after the first call ended the page showed it forever and never saw the next one._
+- [x] **28. Audit fix #8b: Simulate switches /live to the new call, and shows the cooldown.** `SimulateButton`
+  calls `onStart(callId)` as soon as a run starts; the hook's `follow(id)` clears the previous call's transcript,
+  flags, meter and status and locks onto the new call. A 429 from `/api/simulate` shows "Please wait 20 s before
+  the next simulation" with a live countdown (the response now carries `retryAfterSeconds`); the daily cap shows
+  its own message.
+  - _Proof: `tests/audit-08-live-follow.test.ts` (switch rules, countdown helpers, 429 body)._
+  - _MVP, audit fix #8b: a refused run did nothing visible, and a new run showed the old call until a poll caught up._
 ---
 
 ## Deferred (post-hackathon)

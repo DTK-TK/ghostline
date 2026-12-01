@@ -49,6 +49,7 @@ export async function handleStart(raw: unknown, now: Date = new Date()): Promise
       body: {
         error: limit.reason === "too_soon" ? "Wait 30 seconds between simulations" : "Daily simulation limit reached",
         reason: limit.reason,
+        retryAfterSeconds: limit.retryAfterSeconds,
       },
       headers: { "Retry-After": String(limit.retryAfterSeconds) },
     };

@@ -65,17 +65,52 @@ function withSafeWordAfterFirstLine(s: Scenario): Scenario {
   return { ...s, lines: [first!, { kind: "safe_word", safeWord: "correct" }, ...rest] };
 }
 
+/**
+ * The family member's scripted answer, recorded after the first caller line
+ * (where a real call would start the callback check). Press 1 = denied,
+ * press 2 = confirmed. No call is placed.
+ */
+function withCallbackAnswer(s: Scenario, answer: CallbackAnswer): Scenario {
+  const [first, ...rest] = s.lines;
+  return { ...s, lines: [{ ...first!, callbackAnswer: answer }, ...rest] };
+}
+
+/**
+ * Lines a scammer keeps saying once the persona has the call. They give the
+ * time-waster at least three persona turns after the scripted pitch. When the
+ * household has the persona off, the call is blocked before they are used.
+ */
+export const PERSONA_FILLER_LINES: readonly string[] = [
+  "Hello? Are you still there? I need your help right now.",
+  "Please, ma'am, just listen to me. This is very important.",
+  "I am still waiting for you to do what I asked.",
+];
+
+function withPersonaLines(s: Scenario): Scenario {
+  return {
+    ...s,
+    lines: [...s.lines, ...PERSONA_FILLER_LINES.map((text): ScenarioLine => ({ kind: "speech", text }))],
+  };
+}
+
 /** Scenario ids are lowercase letters only, so they survive inside a call sid. */
 export const SCENARIOS: Record<string, Scenario> = {
-  grandparent: fromFixture("grandparent", "Grandparent scam", "scam-grandparent-1"),
-  cra: fromFixture("cra", "CRA tax scam", "scam-cra-1"),
-  bank: fromFixture("bank", "Bank and tech support scam", "scam-bank-1"),
+  // The grandparent scammer claims to be family: the family member says it is not them.
+  grandparent: withPersonaLines(
+    withCallbackAnswer(fromFixture("grandparent", "Grandparent scam", "scam-grandparent-1"), "denied"),
+  ),
+  cra: withPersonaLines(fromFixture("cra", "CRA tax scam", "scam-cra-1")),
+  bank: withPersonaLines(fromFixture("bank", "Bank and tech support scam", "scam-bank-1")),
   doctor: fromFixture("doctor", "Legitimate doctor's office", "legit-doctor-1"),
   // The safe word follows the family claim, as a real grandchild would answer
   // the challenge. Appending it after the fixture lines would make the second
   // fixture line the (wrong) first attempt.
-  grandchild: withSafeWordAfterFirstLine(
-    fromFixture("grandchild", "Real grandchild with the safe word", "legit-grandchild-1"),
+  // The real grandchild: the family member presses 2 (it is them).
+  grandchild: withCallbackAnswer(
+    withSafeWordAfterFirstLine(
+      fromFixture("grandchild", "Real grandchild with the safe word", "legit-grandchild-1"),
+    ),
+    "confirmed",
   ),
 };
 

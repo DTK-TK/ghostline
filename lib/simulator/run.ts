@@ -17,6 +17,9 @@ import { appendEvent, createCall, getCallBySid, getCallEvents } from "@/lib/db";
 import type { CallOutcome, CallState } from "@/lib/db";
 import { processTurn } from "@/lib/turn";
 import { finalizeCall } from "@/lib/finalize-call";
+import { recordCallbackResult } from "@/lib/callback";
+import { recordTimeWastedExit } from "@/lib/time-waster-exit";
+import { BLOCKED_REPLY, TIME_WASTER_REPLY } from "@/lib/safe-word-phase";
 import { getScenario } from "@/lib/simulator/scenarios";
 import type { CallbackAnswer, Scenario, ScenarioLine } from "@/lib/simulator/scenarios";
 
@@ -101,17 +104,43 @@ function outcomeFor(state: CallState): CallOutcome {
 
 const ENDED: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "failed"];
 
-async function scriptCallbackAnswer(callId: string, answer: CallbackAnswer): Promise<void> {
-  // lib/callback.ts (recordCallbackResult) does not exist yet. Write the same
-  // event it would write, without placing any call. Swap to
-  // recordCallbackResult(callSid, answer) when safe-word-and-callback lands.
+/** Masked, fake target shown on /live ("•••• 0100"). No call is placed. */
+const SIMULATED_CALLBACK_TARGET = "***0100";
+
+/**
+ * The callback check of a simulated call (audit fix #25). It writes the same
+ * events a real call would (callback_started, then the family member''s
+ * answer) and runs the real recordCallbackResult(), so a denial rescores the
+ * call, moves it to the persona or a block and alerts the family. Nothing is
+ * dialled. Returns the reply the caller hears next and the call''s new state.
+ */
+async function runCallbackCheck(
+  callSid: string,
+  callId: string,
+  answer: CallbackAnswer,
+  fallbackReply: string,
+  fallbackState: CallState,
+): Promise<{ reply: string; state: CallState }> {
   await appendEvent({
     call_id: callId,
-    type: "callback_result",
-    payload: { type: "callback_result", outcome: answer },
+    type: "callback_started",
+    payload: { type: "callback_started", target_phone: SIMULATED_CALLBACK_TARGET },
   });
-}
+  await recordCallbackResult(callSid, answer);
+  const fresh = await getCallBySid(callSid);
+  const state = fresh?.state ?? fallbackState;
+  if (answer !== "denied") return { reply: fallbackReply, state };
 
+  // The hold loop would now speak the HIGH reply; store it like hold-check does,
+  // so the persona (not a safe word attempt) takes the next caller line.
+  const reply = state === "time_wasted" ? TIME_WASTER_REPLY : BLOCKED_REPLY;
+  await appendEvent({
+    call_id: callId,
+    type: "transcript",
+    payload: { type: "transcript", text: reply, speaker: "system" },
+  });
+  return { reply, state };
+}
 export async function nextStep(input: { callSid: string; index: number }): Promise<StepResult> {
   const { callSid, index } = input;
 
@@ -137,25 +166,32 @@ export async function nextStep(input: { callSid: string; index: number }): Promi
   const turn = await processTurn({ callSid, speech: text, source: "simulator" });
   if (turn.kind === "not_found") throw new SimulatorError("not_found", "Simulation not found");
 
-  if (line.callbackAnswer) await scriptCallbackAnswer(call.id, line.callbackAnswer);
-
-  const isLast = index === scenario.lines.length - 1;
-  const done = isLast || ENDED.includes(turn.nextState);
-  if (done) {
-    // Re-read so finalizeCall sees the risk level this turn just wrote.
-    const fresh = (await getCallBySid(callSid)) ?? turn.call;
-    const finalState = ENDED.includes(turn.nextState) || turn.nextState === "time_wasted"
-      ? turn.nextState
-      : "completed";
-    await finalizeCall(fresh, { state: finalState, outcome: outcomeFor(finalState) });
+  let reply = turn.reply;
+  let state: CallState = turn.nextState;
+  if (line.callbackAnswer) {
+    ({ reply, state } = await runCallbackCheck(callSid, call.id, line.callbackAnswer, reply, state));
   }
-
+  const isLast = index === scenario.lines.length - 1;
+  const done = isLast || ENDED.includes(state);
+  if (done) {
+    // Re-read so finalizeCall sees the risk level these turns just wrote.
+    const fresh = (await getCallBySid(callSid)) ?? turn.call;
+    let finalState: CallState = ENDED.includes(state) ? state : "completed";
+    if (state === "time_wasted") {
+      // The scammer gives up: write the exit event, so the dashboard shows the
+      // real time wasted (audit fix #25).
+      await recordTimeWastedExit({ callId: call.id, reason: "caller_hung_up" });
+      finalState = "completed";
+    }
+    await finalizeCall(fresh, { state: finalState, outcome: outcomeFor(state) });
+  }
+  const latest = await getCallBySid(callSid);
   return {
     line: line.kind === "safe_word" ? "[safe word]" : text,
-    reply: turn.reply,
-    level: turn.riskLevel,
-    score: turn.riskScore,
-    state: turn.nextState,
+    reply,
+    level: latest?.risk_level ?? turn.riskLevel,
+    score: latest?.risk_score ?? turn.riskScore,
+    state,
     done,
   };
 }

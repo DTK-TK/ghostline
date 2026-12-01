@@ -77,7 +77,7 @@ describe("POST /api/voice/callback", () => {
   it("uses 'someone' when the name is missing", async () => {
     const xml = await (await answer({ originalCallSid: ORIGINAL })).text();
 
-    expect(xml).toContain("Someone saying they are someone is calling");
+    expect(xml).toContain("Someone claiming to be a family member is calling");
   });
 
   it("an unknown call gets a plain hangup, never the prompt", async () => {

@@ -139,11 +139,14 @@ describe("startCallback", () => {
     expect(telephony.startCallbackCall).not.toHaveBeenCalled();
   });
 
-  it("needs a clean name: nothing is written and nobody is called", async () => {
-    expect(await start(null)).toBe("skipped");
-    expect(await start("1234 <>")).toBe("skipped");
-    expect(telephony.startCallbackCall).not.toHaveBeenCalled();
-    expect(mem.events).toEqual([]);
+  it("never skips for a missing name: it asks about \"someone\" (audit fix #11)", async () => {
+    expect(await start(null)).toBe("started");
+    expect(telephony.startCallbackCall.mock.calls[0]![2]).toBe("someone");
+    expect(mem.events.filter((e) => e.type === "callback_started")).toHaveLength(1);
+  });
+  it("a name with nothing usable in it also becomes \"someone\"", async () => {
+    expect(await start("1234 <>")).toBe("started");
+    expect(telephony.startCallbackCall.mock.calls[0]![2]).toBe("someone");
   });
 
   it("no callback target gives no_answer and no call", async () => {

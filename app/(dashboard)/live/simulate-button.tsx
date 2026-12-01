@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+import { describeRefusal, secondsLeft, waitMessage } from "@/lib/simulator/wait";
 
 export const STEP_DELAY_MS = 1500;
 
@@ -20,9 +21,16 @@ export interface ScenarioOption {
   label: string;
 }
 
-type Phase = "idle" | "running" | "done" | "error";
+type Phase = "idle" | "running" | "done" | "error" | "waiting";
 
-export function SimulateButton({ scenarios }: { scenarios: ScenarioOption[] }) {
+export function SimulateButton({
+  scenarios,
+  onStart,
+}: {
+  scenarios: ScenarioOption[];
+  /** Called with the new call id as soon as a run starts, so /live can switch to it. */
+  onStart?: (callId: string) => void;
+}) {
   const [scenarioId, setScenarioId] = useState(scenarios[0]?.id ?? "");
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState("");
@@ -30,6 +38,7 @@ export function SimulateButton({ scenarios }: { scenarios: ScenarioOption[] }) {
   const [pending, setPending] = useState<{ callSid: string; total: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelled = useRef(false);
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
 
   useEffect(() => {
     cancelled.current = false;
@@ -39,19 +48,40 @@ export function SimulateButton({ scenarios }: { scenarios: ScenarioOption[] }) {
     };
   }, []);
 
+  // Cooldown countdown (audit fix #8b): re-render every second until it is over.
+  useEffect(() => {
+    if (waitUntil === null) return;
+    const tick = () => {
+      const left = secondsLeft(waitUntil, Date.now());
+      if (left <= 0) {
+        setWaitUntil(null);
+        setPhase("idle");
+        setProgress("");
+        return;
+      }
+      setProgress(waitMessage(left));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [waitUntil]);
+
   function fail(message: string) {
     setPhase("error");
     setProgress(message);
   }
 
-  async function post(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: any }> {
+  async function post(
+    url: string,
+    body: unknown,
+  ): Promise<{ ok: boolean; status: number; data: any; retryAfter: string | null }> {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
+    return { ok: res.ok, status: res.status, data, retryAfter: res.headers.get("Retry-After") };
   }
 
   function runStep(callSid: string, index: number, total: number) {
@@ -80,7 +110,21 @@ export function SimulateButton({ scenarios }: { scenarios: ScenarioOption[] }) {
     setProgress("Starting...");
     try {
       const r = await post("/api/simulate", { scenarioId });
+      if (r.status === 429) {
+        // Refused by the 30-second cooldown (or the daily cap): say so, visibly.
+        const refusal = describeRefusal(r.data, r.retryAfter);
+        if (refusal.cooldown) {
+          setPhase("waiting");
+          setWaitUntil(Date.now() + refusal.seconds * 1000);
+          setProgress(refusal.message);
+        } else {
+          fail(refusal.message);
+        }
+        return;
+      }
       if (!r.ok) return fail(r.data?.error ?? "Could not start");
+      // The new call exists: /live drops the previous call and follows this one.
+      if (typeof r.data.callId === "string") onStart?.(r.data.callId);
       if (r.data.willSendRealSms) {
         setPending({ callSid: r.data.callSid, total: r.data.total });
         setConfirmOpen(true);
@@ -130,10 +174,19 @@ export function SimulateButton({ scenarios }: { scenarios: ScenarioOption[] }) {
           </option>
         ))}
       </NativeSelect>
-      <Button type="button" className="h-9 px-4 text-base" disabled={busy || !scenarioId} onClick={onClick}>
+      <Button
+        type="button"
+        className="h-9 px-4 text-base"
+        disabled={busy || !scenarioId || phase === "waiting"}
+        onClick={onClick}
+      >
         Simulate a call
       </Button>
-      <span role="status" aria-live="polite" className={phase === "error" ? "text-red-500" : "text-muted-foreground"}>
+      <span
+        role="status"
+        aria-live="polite"
+        className={phase === "error" ? "text-red-500" : phase === "waiting" ? "font-medium text-amber-600" : "text-muted-foreground"}
+      >
         {progress}
       </span>
 

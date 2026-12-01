@@ -171,6 +171,38 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
     answer lowers the score by 40._
   - _MVP, build item 14: The dev phone buttons must match the spoken prompt (1 = denied, 2 = confirmed)._
 
+- [x] **16. Audit fix #23: redact the safe word whenever a caller turn matches it.** `processTurn` compares every
+  non-empty caller turn outside the challenge with the stored hash. A match is stored, scored and sent to the AI
+  as `[redacted]`, never as the spoken word. Challenge turns keep the `[safe word attempt]` placeholder.
+  - _Proof: `tests/audit-23-redact-safe-word.test.ts`._
+  - _MVP, audit fix #23: a caller who said the word before the challenge had it stored in the transcript and sent to Gemini._
+- [x] **17. Audit fix #9: silence during the safe-word challenge is not an attempt.** An empty turn in the
+  challenge is stored as silence (not `[safe word attempt]`), writes no `safe_word_attempt` and adds no +50.
+  The first silence gets the re-ask line (`SAFE_WORD_RETRY`); two silences in a row end the call politely
+  through the existing silence hang-up.
+  - _Proof: `tests/audit-09-challenge-silence.test.ts` (engine and `processTurn`)._
+  - _MVP, audit fix #9: a caller who said nothing was scored as a failed attempt (+50) and could reach HIGH._
+- [x] **18. Audit fix #10: the Live page detects "safe word asked" from the real challenge line.**
+  `deriveSafeWord` in `lib/live-status.ts` uses `isChallengeLine` from `lib/safe-word-phase.ts`. The old
+  `/safe|secret word/` regex never matched "What's the family word?".
+  - _Proof: `tests/audit-10-live-safe-word-asked.test.ts` uses `SAFE_WORD_CHALLENGE` and `SAFE_WORD_RETRY`._
+  - _MVP, audit fix #10: the safe word row stayed "not asked" while the caller was being challenged._
+- [x] **19. Audit fix #11: the callback never silently skips.** `startCallback` defaults the claimed name to
+  "someone" (the family member hears "Someone claiming to be a family member"), and the engine ORs
+  `claimsFamilyByPattern` with the AI's `claims_family` on every turn, not only when the AI is down.
+  - _Proof: `tests/audit-11-callback-never-skips.test.ts`; `tests/callback.test.ts` now expects `started` with no name._
+  - _MVP, audit fix #11: no clean name meant no callback, and an AI that missed the claim skipped the challenge._
+- [x] **20. Audit fix #11b: claimed-identity extraction.** `lib/claimed-identity.ts` takes a name only after
+  "it's", "this is", "I'm", "I am" or "my name is", and rejects words such as trouble, sorry, calling, here,
+  okay, fine, scared, in, at, me. MockAI uses it, the engine drops AI values that are not names, and the Live
+  and call details pages show "Claims to be family" when there is a family claim but no clean name.
+  - _Proof: `tests/audit-11b-claimed-identity.test.ts`._
+  - _MVP, audit fix #11b: "it's me, I'm in trouble" produced the name "in trouble"._
+- [x] **21. Audit fix #29: a verified caller hears the verified line before being connected.** `connectTwiml`
+  takes an optional `say`; the turn route passes `VERIFIED_REPLY` for `verified` and `transferring`, so the caller
+  hears "Thank you. One moment while I connect you." before the dial.
+  - _Proof: `tests/audit-29-31-dial.test.ts`; `tests/voice-turn.test.ts` expects Say, Dial, Number._
+  - _MVP, audit fix #29: the caller heard silence, then ringing._
 ---
 
 ## Deferred (post-hackathon)

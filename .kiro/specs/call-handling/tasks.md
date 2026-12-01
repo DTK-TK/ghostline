@@ -76,6 +76,18 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   - `upsertCall` upserts on `call_sid` (ignore duplicates), so a retry returns the same TwiML instead of the voicemail fallback.
   - _Proof: `tests/voice-incoming.test.ts` sends the same CallSid twice and expects identical TwiML both times._
   - _MVP, audit fix #32: the unique `call_sid` made a retry throw and answer with voicemail._
+- [x] **15. Audit fix #13: the status webhook is safe to repeat and reorder.** `handleCallStatus` ignores
+  non-terminal statuses (queued, ringing, in-progress, ...), never changes the state or outcome of a call that is
+  already `scam_blocked`, `verified`, `transferring` or `completed`, and derives the outcome from the stored state
+  (blocked, transferred, time_wasted, else dropped) instead of assuming "transferred".
+  - _Proof: `tests/audit-13-status-webhook.test.ts`; `tests/voice-status.test.ts` updated._
+  - _MVP, audit fix #13: a late or early status callback overwrote "scam_blocked" with "completed/transferred"._
+- [x] **16. Audit fix #31: `<Dial>` has a timeout and an action URL that ends the call row.** `connectTwiml`
+  sets `timeout="25"` and `action=/api/voice/dial-complete`. The new route (signature checked) calls
+  `handleDialComplete`, which sets `ended_at` through `handleCallStatus` (state and outcome kept) and answers with
+  a hang-up, or with the leave-a-message reply when the senior did not pick up.
+  - _Proof: `tests/audit-29-31-dial.test.ts`._
+  - _MVP, audit fix #31: trusted and verified calls had no ended_at, so /live showed them active for 15 minutes._
 ---
 
 ## Deferred (post-hackathon)

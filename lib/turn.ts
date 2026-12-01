@@ -10,7 +10,8 @@
  */
 
 import { getCallBySid, getCallEvents, getHousehold, updateCall, appendEvent } from "@/lib/db";
-import { inChallengePhase, SAFE_WORD_TRANSCRIPT } from "@/lib/safe-word-phase";
+import { inChallengePhase, SAFE_WORD_REDACTED, SAFE_WORD_TRANSCRIPT } from "@/lib/safe-word-phase";
+import { checkSafeWord } from "@/lib/safe-word";
 import type { CallRow, CallState, HouseholdRow, RiskLevel } from "@/lib/db";
 import { engine } from "@/lib/conversation";
 import { countConsecutiveSilence } from "@/lib/silence";
@@ -65,7 +66,7 @@ export function terminalReply(state: CallState): string {
 
 export async function processTurn(input: TurnInput): Promise<TurnResult> {
   const { callSid } = input;
-  const speech = input.speech.trim();
+  const heard = input.speech.trim();
 
   const call = await getCallBySid(callSid);
   if (!call) return { kind: "not_found" };
@@ -78,12 +79,22 @@ export async function processTurn(input: TurnInput): Promise<TurnResult> {
   // accept no attempts, so they skip the lookup.
   const attemptTurn =
     !TERMINAL.includes(call.state) && inChallengePhase(await getCallEvents(call.id));
+
+  // Audit fix #23: a turn that matches the safe word is redacted wherever it
+  // is said, not only inside the challenge. The redacted text is what gets
+  // stored, scored and sent to the AI. Challenge turns are handled by the
+  // engine (it compares the real speech and never stores it).
+  const spoken =
+    !attemptTurn && heard !== "" && (await checkSafeWord(heard, household.safe_word_hash))
+      ? SAFE_WORD_REDACTED
+      : heard;
+  const speech = attemptTurn ? heard : spoken;
   await appendEvent({
     call_id: call.id,
     type: "transcript",
     payload: {
       type: "transcript",
-      text: attemptTurn ? SAFE_WORD_TRANSCRIPT : speech,
+      text: attemptTurn && heard !== "" ? SAFE_WORD_TRANSCRIPT : spoken,
       speaker: "caller",
     },
   });

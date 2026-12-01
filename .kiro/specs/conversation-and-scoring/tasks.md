@@ -173,6 +173,11 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   - _MVP, build item 10: Proves scoring, including every combineScores branch._
   - _Re-plan: Write the combine tests first; rules and AI unit tests can slip if time runs out._
 
+- [x] **18. Audit fix #16: the latest caller line is sent once.** `processTurn` stores the line before
+  `engine()`, so `engine()` also appended it again. `lib/current-turn.ts` drops the stored copy, so the line
+  goes once to the rules scoring and once to the AI prompt.
+  - _Proof: `tests/audit-16-duplicate-line.test.ts`._
+  - _MVP, audit fix #16: the duplicate line double-counted rules matches and padded the Gemini prompt._
 ---
 
 ## Deferred (post-hackathon)

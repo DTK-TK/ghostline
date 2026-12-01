@@ -50,6 +50,8 @@ export const HOLD_REPLY = "Please hold one moment.";
 
 const SAFE_WORD_FAIL_POINTS = 50;
 const NAME_MAX = 40;
+/** Spoken when the caller gave no usable name. */
+export const UNKNOWN_NAME = "someone";
 
 /** States in which the caller is already connected, blocked or finished. */
 const ENDED_STATES: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "failed"];
@@ -132,10 +134,11 @@ export function holdDecision(
 export type StartCallbackResult = "started" | "no_answer" | "skipped";
 
 /**
- * Phone the first callback target. Guards: once per call, and a clean claimed
- * name is required (otherwise "skipped": nothing is written and the caller
- * just gets the safe word challenge). No target, or a provider error, writes
- * callback_result "no_answer" so the caller is never left holding.
+ * Phone the first callback target. Guard: once per call ("skipped" when a
+ * callback was already started). The callback never skips for a missing name:
+ * with no clean name it asks about "someone" (audit fix #11). No target, or a
+ * provider error, writes callback_result "no_answer" so the caller is never
+ * left holding.
  * The call goes through getTelephony(), so MOCK_TELEPHONY=true works.
  */
 export async function startCallback(args: {
@@ -150,8 +153,7 @@ export async function startCallback(args: {
     return "skipped";
   }
 
-  const name = cleanName(args.claimedName);
-  if (!name) return "skipped";
+  const name = cleanName(args.claimedName) ?? UNKNOWN_NAME;
 
   let targetPhone: string | null = null;
   try {
@@ -225,7 +227,7 @@ export async function buildCallbackPrompt(args: {
 
   const name = cleanName(args.claimedName);
   return callbackPromptTwiml(
-    name ?? "someone",
+    name ?? UNKNOWN_NAME,
     cleanName(household.family_name) ?? "household",
     callbackResultUrl(args.baseUrl, args.originalCallSid, { retry: args.retry, claimedName: name }),
   );

@@ -20,6 +20,7 @@ import {
   getCallEvents,
   getFraudReport,
   createFraudReport,
+  updateFraudReport,
 } from "@/lib/db";
 import type { CallRow, CallEventRow, FraudReportRow } from "@/lib/db";
 import { z } from "zod";
@@ -136,14 +137,21 @@ function guessScamType(call: CallRow, flags: string[]): string {
 
 /**
  * Build the fraud report for a completed HIGH-risk call and store it.
- * Idempotent: if a report already exists for this call it is returned as-is.
+ *
+ * Idempotent: if a report already exists for this call it is returned as-is,
+ * unless `rebuild` is set. finalizeCall passes `rebuild` so the stored report
+ * is rewritten from the final events (audit fix #15). The report keeps its id,
+ * so links already sent by SMS stay valid.
  *
  * @param callId - The UUID from calls.id (not the Twilio CallSid).
  */
-export async function buildAndStoreReport(callId: string): Promise<FraudReportRow> {
+export async function buildAndStoreReport(
+  callId: string,
+  opts: { rebuild?: boolean } = {},
+): Promise<FraudReportRow> {
   // Check for existing report first (idempotent).
   const existing = await getFraudReport(callId);
-  if (existing) return existing;
+  if (existing && !opts.rebuild) return existing;
 
   // Load call + events.
   const call = await getCallById(callId);
@@ -172,6 +180,9 @@ export async function buildAndStoreReport(callId: string): Promise<FraudReportRo
     is_simulated:     call.is_simulated,
   });
 
+  if (existing) {
+    return updateFraudReport(callId, { report: report as Record<string, unknown> });
+  }
   try {
     return await createFraudReport({ call_id: callId, report: report as Record<string, unknown> });
   } catch (err) {

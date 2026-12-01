@@ -11,6 +11,9 @@
 import type { CallEventRow, CallRow } from "@/lib/db";
 import { KNOWN_FLAG_IDS } from "@/lib/scoring/known-flags";
 import { timeWastedSummary } from "@/lib/time-waster";
+import { isChallengeLine } from "@/lib/safe-word-phase";
+import { cleanClaimedName } from "@/lib/claimed-identity";
+import { claimsFamilyByPattern } from "@/lib/family-claim";
 
 export type LiveLevel = "low" | "medium" | "high";
 export type SafeWordStatus = "not_asked" | "asked" | "passed" | "failed";
@@ -55,6 +58,8 @@ export interface LiveStatus {
   transcript: LiveTranscriptLine[];
   state: CallRow["state"];
   simulated: boolean;
+  /** Who the caller says they are: a clean name, "Claims to be family", or "Unknown caller". */
+  callerLabel: string;
 }
 
 /** A callback_started with no result is "calling" for this long, then "pending". */
@@ -118,12 +123,10 @@ function deriveSafeWord(events: CallEventRow[]): { status: SafeWordStatus; attem
   }
   if (attempts.length > 0) return { status: "failed", attempts: attempts.length };
 
-  // Asked: Ghostline has said "safe word" (or "secret word") but no attempt is stored yet.
+  // Asked: Ghostline has said the challenge line (or its retry) but no attempt
+  // is stored yet. Uses the same detector as the engine (audit fix #10).
   const asked = events.some(
-    (e) =>
-      e.type === "transcript" &&
-      e.payload["speaker"] === "system" &&
-      /\b(safe|secret)\s+word\b/i.test(str(e.payload["text"]) ?? ""),
+    (e) => e.type === "transcript" && e.payload["speaker"] === "system" && isChallengeLine(e.payload["text"]),
   );
   return { status: asked ? "asked" : "not_asked", attempts: 0 };
 }
@@ -148,6 +151,25 @@ function deriveCallback(
     return { status: age < CALLING_WINDOW_MS ? "calling" : "pending", target };
   }
   return { status: "not_initiated", target: null };
+}
+
+/**
+ * The heading for the caller. A name that is not a name ("in trouble") is
+ * ignored. With no clean name, a caller who claimed to be family (or was
+ * challenged or called back for it) shows as "Claims to be family".
+ */
+export function deriveCallerLabel(call: CallRow, events: CallEventRow[]): string {
+  const name = cleanClaimedName(call.claimed_identity);
+  if (name) return name;
+  const familyClaim = events.some(
+    (e) =>
+      e.type === "callback_started" ||
+      (e.type === "transcript" &&
+        (e.payload["speaker"] === "system"
+          ? isChallengeLine(e.payload["text"])
+          : claimsFamilyByPattern(str(e.payload["text"])))),
+  );
+  return familyClaim ? "Claims to be family" : "Unknown caller";
 }
 
 export function deriveLiveStatus(
@@ -202,5 +224,6 @@ export function deriveLiveStatus(
     transcript,
     state: call.state,
     simulated: call.is_simulated,
+    callerLabel: deriveCallerLabel(call, sorted),
   };
 }

@@ -42,6 +42,8 @@ import { extractAmount, extractPaymentMethod, nonEmpty } from "@/lib/extract-evi
 import { checkSafeWord } from "@/lib/safe-word";
 import { startCallback, HOLD_REPLY } from "@/lib/callback";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
+import { withoutCurrentCallerTurn } from "@/lib/current-turn";
+import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
 import {
   SAFE_WORD_CHALLENGE,
   SAFE_WORD_RETRY,
@@ -197,6 +199,21 @@ async function handleSafeWordAttempt(args: {
   currentRiskScore: number;
 }): Promise<EngineOutput> {
   const { call, household, events, speechResult, currentState, currentRiskScore } = args;
+
+  // Audit fix #9: silence is not an attempt. Re-ask; no attempt event, no +50.
+  // Two silences in a row never get here: processTurn ends the call first.
+  if (speechResult.trim() === "") {
+    await appendEvent({
+      call_id: call.id,
+      type: "transcript",
+      payload: { type: "transcript", text: SAFE_WORD_RETRY, speaker: "system" },
+    });
+    return {
+      reply: SAFE_WORD_RETRY,
+      nextState: currentState,
+      riskUpdate: { score: currentRiskScore, level: call.risk_level ?? "low" },
+    };
+  }
 
   const matched = await checkSafeWord(speechResult, household.safe_word_hash);
   await appendEvent({
@@ -412,7 +429,10 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     .filter(Boolean);
 
   // 4. Rules-layer scoring (synchronous, no network).
-  const callerTranscripts = events
+  // The stored copy of the current line is dropped here and added once below
+  // (audit fix #16); the AI call adds it once too.
+  const priorEvents = withoutCurrentCallerTurn(events, speechResult);
+  const callerTranscripts = priorEvents
     .filter(
       (e) => e.type === "transcript" && e.payload["speaker"] === "caller",
     )
@@ -422,7 +442,7 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
   const rulesResult = scoreRules(callerTranscripts);
 
   // 5. Build conversation history for Gemini.
-  const history = buildHistory(events);
+  const history = buildHistory(priorEvents);
 
   // 6. AI layer ??with fallback on GeminiUnavailableError.
   // Persona: already in it, or the rules alone reach HIGH with the setting on.
@@ -526,12 +546,20 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     call.payment_method ??
     null;
 
+  // Claimed identity: the AI's value, else the one already stored, else a name
+  // found in this line. Words that are not names ("in trouble") are dropped
+  // (audit fix #11b). Null when there is no clean name.
+  const claimedIdentity =
+    cleanClaimedName(geminiResult?.claimed_identity) ??
+    cleanClaimedName(call.claimed_identity) ??
+    extractClaimedName(speechResult);
+
   await updateCall(callSid, {
     risk_score: combined.score,
     risk_level: combined.level,
     ...(requestedAmount ? { requested_amount: requestedAmount } : {}),
     ...(paymentMethod ? { payment_method: paymentMethod } : {}),
-    claimed_identity: geminiResult?.claimed_identity ?? call.claimed_identity ?? undefined,
+    claimed_identity: claimedIdentity ?? undefined,
     summary: geminiResult?.summary ?? call.summary ?? undefined,
   });
 
@@ -549,8 +577,10 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     .reverse()
     .find((e) => e.type === "transcript" && e.payload["speaker"] === "system");
   const claimsFamily =
+    // Audit fix #11: the pattern is ORed in always, so an AI that misses the
+    // claim cannot let a "Grandma, it's me" caller skip the challenge.
     (geminiResult?.claims_family ?? false) ||
-    (usedFallback && claimsFamilyByPattern(speechResult)) ||
+    claimsFamilyByPattern(speechResult) ||
     isChallengeLine(lastSystem?.payload["text"]) ||
     lastSystem?.payload["text"] === HOLD_REPLY;
   // Once in the persona the call stays there until the limit, hang-up or silence.
@@ -600,7 +630,7 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     (await startCallback({
       call,
       household,
-      claimedName: geminiResult?.claimed_identity ?? call.claimed_identity,
+      claimedName: claimedIdentity,
     })) === "started";
   const entering = nextState === "time_wasted" && currentState !== "time_wasted";
   const reply = hold

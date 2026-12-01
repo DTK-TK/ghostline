@@ -164,6 +164,16 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
   - _Proof: manual run recorded in the PR._
   - _MVP, build item 9: End-to-end proof of alert and report._
 
+- [x] **18. Audit fix #12: the checklist SMS carries the "SIMULATED:" prefix on simulated calls.**
+  `buildChecklistSms` takes a `simulated` option and counts the prefix in the 320-character budget;
+  `sendAlerts` passes `call.is_simulated`, like the risk alert.
+  - _Proof: `tests/audit-12-checklist-simulated.test.ts`._
+  - _MVP, audit fix #12: a simulated call sent a real-looking "GHOSTLINE STEPS" text with no marker._
+- [x] **19. Audit fix #15: the fraud report is rebuilt at `finalizeCall`.** `buildAndStoreReport(callId, { rebuild: true })`
+  rewrites the stored report from the final events, so it holds the whole transcript including the persona part.
+  A report created earlier (at a callback denial or HIGH alert) no longer freezes a partial transcript.
+  - _Proof: `tests/audit-15-report-rebuild.test.ts`._
+  - _MVP, audit fix #15: the report was built once, mid-call, and never updated._
 ---
 
 ## Deferred (post-hackathon)

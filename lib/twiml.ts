@@ -74,17 +74,38 @@ export function replyTwiml(text: string, baseUrl: string): string {
 // Terminal outcomes
 // ---------------------------------------------------------------------------
 
+/** Seconds the senior's phone rings before the dial gives up (audit fix #31). */
+export const DIAL_TIMEOUT_SECONDS = 25;
+
+/** Where Twilio posts when the <Dial> leg is over. */
+export function dialCompleteUrl(baseUrl: string): string {
+  return `${normaliseBaseUrl(baseUrl)}/api/voice/dial-complete`;
+}
+
 /**
- * CONNECT — immediately dial the senior's phone number.
+ * CONNECT: dial the senior's phone number.
  * callerId is the Twilio number so the senior sees a recognisable number.
+ * The dial has a ring timeout and an action URL that ends the call row, so a
+ * connected call does not look active on /live for 15 minutes (audit fix #31).
+ * `say` is spoken to the caller before the dial (audit fix #29).
  */
-export function connectTwiml(seniorPhone: string, twilioNumber: string): string {
+export function connectTwiml(
+  seniorPhone: string,
+  twilioNumber: string,
+  baseUrl: string,
+  opts: { say?: string } = {},
+): string {
   const r = new VoiceResponse();
-  const dial = r.dial({ callerId: twilioNumber });
+  if (opts.say) r.say(opts.say);
+  const dial = r.dial({
+    callerId: twilioNumber,
+    timeout: DIAL_TIMEOUT_SECONDS,
+    action: dialCompleteUrl(baseUrl),
+    method: "POST",
+  });
   dial.number(seniorPhone);
   return r.toString();
 }
-
 /**
  * BLOCK — speak the persona's refusal line and hang up.
  * Never says "scam" or accuses the caller directly.
@@ -184,8 +205,13 @@ export function hangupTwiml(): string {
  * already be sanitised (lib/callback.ts cleanName).
  */
 export function callbackPromptText(claimedName: string, familyName: string): string {
+  // No usable name (audit fix #11): "someone saying they are someone" reads badly.
+  const who =
+    claimedName.trim().toLowerCase() === "someone"
+      ? "Someone claiming to be a family member"
+      : `Someone saying they are ${claimedName}`;
   return (
-    `This is Ghostline. Someone saying they are ${claimedName} is calling the ` +
+    `This is Ghostline. ${who} is calling the ` +
     `${familyName} family right now. Press 1 if you are safe and NOT calling. ` +
     "Press 2 if it really is you."
   );

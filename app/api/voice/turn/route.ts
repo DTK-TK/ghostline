@@ -27,6 +27,7 @@ import {
 } from "@/lib/twiml";
 import type { CallState } from "@/lib/db";
 import { processTurn } from "@/lib/turn";
+import { VERIFIED_REPLY } from "@/lib/safe-word-phase";
 
 export const runtime = "nodejs";
 
@@ -87,7 +88,8 @@ function buildTwiml(
   switch (state) {
     case "verified":
     case "transferring":
-      return connectTwiml(seniorPhone, twilioNumber);
+      // Audit fix #29: the caller hears the verified line before the dial.
+      return connectTwiml(seniorPhone, twilioNumber, baseUrl, { say: VERIFIED_REPLY });
 
     case "scam_blocked":
       return blockTwiml();
