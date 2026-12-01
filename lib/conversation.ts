@@ -34,11 +34,14 @@ import {
 import { scoreRules, QUOTE_MAX_CHARS } from "@/lib/scoring/rules";
 import { callGemini, GeminiUnavailableError } from "@/lib/scoring/ai";
 import type { ConversationTurn } from "@/lib/scoring/ai";
+import type { AITrace } from "@/lib/providers";
 import { combineScores, creditsFromEvents, scoreToLevel } from "@/lib/scoring/combine";
 import { validateReply } from "@/lib/scoring/reply-guard";
 import { filterKnownFlags } from "@/lib/scoring/known-flags";
 import { alertCall } from "@/lib/alert-call";
 import { deferWork } from "@/lib/defer";
+import { logAITurn } from "@/lib/ai-turn-log";
+import { BLOCK_LINE, fallbackReply } from "@/lib/fallback-reply";
 import { extractAmount, extractPaymentMethod, nonEmpty } from "@/lib/extract-evidence";
 import { checkSafeWord } from "@/lib/safe-word";
 import { startCallback, HOLD_REPLY } from "@/lib/callback";
@@ -83,24 +86,11 @@ export interface EngineOutput {
   stateChangeExtra?: Record<string, unknown>;
 }
 
-// ---------------------------------------------------------------------------
-// Scripted fallback replies (Gemini unavailable)
-// ---------------------------------------------------------------------------
-
-const FALLBACK_REPLIES: Record<string, string> = {
-  low:    "Thank you. Could you tell me more about why you're calling?",
-  medium: "I need a moment. Could you tell me your name and reason for calling?",
-  high:   "I'm not able to connect this call. Goodbye.",
-};
-
 const SAFE_WORD_FAIL_POINTS = 50;
 
 /** MEDIUM calls screen for this many caller turns, then take a message. */
 const MEDIUM_SCREEN_TURNS = 3;
 
-function fallbackReply(level: RiskLevel): string {
-  return FALLBACK_REPLIES[level] ?? FALLBACK_REPLIES["low"]!;
-}
 
 // ---------------------------------------------------------------------------
 // History loader
@@ -461,11 +451,15 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
   let geminiResult: Awaited<ReturnType<typeof callGemini>> | null = null;
   let usedFallback = false;
 
+  const aiStart = Date.now();
+  const aiTrace: AITrace = {};
   try {
-    geminiResult = await callGemini(household.family_name, history, speechResult, persona);
+    geminiResult = await callGemini(household.family_name, history, speechResult, persona, aiTrace);
+    logAITurn({ ok: true, ms: Date.now() - aiStart, model: aiTrace.model, retry: aiTrace.retry });
   } catch (err) {
     if (err instanceof GeminiUnavailableError) {
       usedFallback = true;
+      logAITurn({ ok: false, reason: err.reason, retry: aiTrace.retry });
       console.error("[conversation] Gemini unavailable, using rules fallback:", err.message);
     } else {
       throw err;
@@ -640,13 +634,20 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     : challenging
     ? SAFE_WORD_CHALLENGE
     : highApplies && high.hangup
-    ? fallbackReply("high")
+    ? BLOCK_LINE
     : nextState === "time_wasted"
     ? ((persona && !usedFallback && geminiResult
         ? validatePersonaReply(geminiResult.reply)
         : null) ?? scriptedPersonaLine(events, entering))
     : ((!usedFallback && geminiResult ? validateReply(geminiResult.reply) : null) ??
-      fallbackReply(combined.level));
+      // Never re-asks the reason once the caller has given one (callerTranscripts
+      // already holds this turn's line).
+      fallbackReply(combined.level, {
+        callerLines: callerTranscripts,
+        systemLines: events
+          .filter((e) => e.type === "transcript" && e.payload["speaker"] === "system")
+          .map((e) => (typeof e.payload["text"] === "string" ? e.payload["text"] : "")),
+      }));
 
   // 12. Persist Ghostline's reply so later turns see it in history.
   // Scoring and silence counting only read speaker === "caller".

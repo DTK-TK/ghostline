@@ -7,12 +7,13 @@
  *   generateTurn(history, persona) - returns structured JSON with reply, score, flags
  *
  * Implementations:
- *   GeminiAI - production, uses gemini-2.5-flash
+ *   GeminiAI - production: DEFAULT_GEMINI_MODEL, one retry on DEFAULT_GEMINI_FALLBACK_MODEL
+ *              (GEMINI_MODEL / GEMINI_FALLBACK_MODEL override them)
  *   OllamaAI - dev/local, uses Ollama OpenAI-compatible endpoint
  *   MockAI - test, scripted deterministic replies + rules-only scoring
  */
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, type ThinkingConfig, type ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { scoreRules, type RulesResult } from "@/lib/scoring/rules";
 import { filterKnownFlags } from "@/lib/scoring/known-flags";
@@ -20,8 +21,94 @@ import { extractAmount, extractPaymentMethod } from "@/lib/extract-evidence";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
 import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
 import { ENTRY_LINE, GRANDMOTHER_LINES } from "@/lib/time-waster";
-import { GEMINI_TIMEOUT_MS, TimeoutError } from "@/lib/deadline";
+import {
+  AI_BUDGET_MS,
+  AI_FAST_FAILURE_MS,
+  AI_RETRY_MIN_REMAINING_MS,
+  GEMINI_TIMEOUT_MS,
+  TimeoutError,
+} from "@/lib/deadline";
 
+/**
+ * The Gemini models: a primary, and a fallback tried once when the primary
+ * fails fast. gemini-2.5-flash (and 2.5-flash-lite) are still in the model
+ * list but answer generateContent with HTTP 404 "no longer available to new
+ * users", which gave every turn the rules-only fallback.
+ *
+ * GEMINI_MODEL and GEMINI_FALLBACK_MODEL override the defaults. They are read
+ * on each call, so a change needs no rebuild. A malformed value is ignored.
+ */
+/**
+ * Measured with the real prompt and config, 10 paced calls each:
+ * gemini-3.5-flash-lite 10/10 ok, median 736 ms, max 845 ms;
+ * gemini-3.5-flash 2/10 ok (8 x HTTP 429 quota), median 923 ms.
+ * The job is short classification plus a one-sentence reply, so lite leads.
+ * Quotas are per model, so a 429 on one is a reason to try the other.
+ */
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
+
+type Env = Record<string, string | undefined>;
+const MODEL_NAME = /^[a-z0-9][a-z0-9.-]{2,60}$/;
+
+function cleanModel(raw: string | undefined): string | null {
+  const m = (raw ?? "").trim();
+  return MODEL_NAME.test(m) ? m : null;
+}
+
+/** The primary model. */
+export function geminiModel(env: Env = process.env): string {
+  return cleanModel(env.GEMINI_MODEL) ?? DEFAULT_GEMINI_MODEL;
+}
+
+/** The model to retry on, or null when it would be the primary again. */
+export function geminiFallbackModel(env: Env = process.env): string | null {
+  const primary = geminiModel(env);
+  const fallback = cleanModel(env.GEMINI_FALLBACK_MODEL) ?? DEFAULT_GEMINI_FALLBACK_MODEL;
+  return fallback === primary ? null : fallback;
+}
+
+/**
+ * The lowest thinking each model accepts. Thinking tokens slow the reply and
+ * count against maxOutputTokens. flash takes thinkingBudget 0 (off); the lite
+ * models reject 0 with HTTP 400 "invalid argument" and take MINIMAL instead.
+ */
+export function thinkingConfigFor(model: string): ThinkingConfig {
+  return /-lite\b/.test(model)
+    ? // The string value of ThinkingLevel.MINIMAL; a literal keeps this free of the runtime enum.
+      { thinkingLevel: "MINIMAL" as ThinkingLevel }
+    : { thinkingBudget: GEMINI_THINKING_BUDGET };
+}
+
+/** History entries (caller or Ghostline lines) sent to the model, newest last. */
+export const GEMINI_HISTORY_TURNS = 6;
+
+/**
+ * What one AI call did, for the dev log: the model that answered, and the
+ * retry if there was one. Filled in by the provider; carries no call data.
+ */
+export interface AITrace {
+  model?: string;
+  retry?: { from: string; to: string; reason: string };
+}
+
+/**
+ * Pure retry rule. One retry, on the other model, only after a fast failure
+ * (not a timeout) and only with enough budget left for a real attempt.
+ */
+export function shouldRetry(a: {
+  elapsedMs: number;
+  remainingMs: number;
+  timedOut: boolean;
+  hasFallback: boolean;
+}): boolean {
+  return (
+    a.hasFallback &&
+    !a.timedOut &&
+    a.elapsedMs <= AI_FAST_FAILURE_MS &&
+    a.remainingMs >= AI_RETRY_MIN_REMAINING_MS
+  );
+}
 /** Output tokens for one turn. The JSON is about 150 tokens; this leaves room. */
 export const GEMINI_MAX_OUTPUT_TOKENS = 1024;
 /**
@@ -75,6 +162,7 @@ export interface AIProvider {
     history: ConversationTurn[],
     latestSpeech: string,
     context: PersonaContext,
+    trace?: AITrace,
   ): Promise<AITurnResponse>;
 }
 
@@ -157,33 +245,54 @@ export class GeminiAI implements AIProvider {
     history: ConversationTurn[],
     latestSpeech: string,
     context: PersonaContext,
+    trace: AITrace = {},
   ): Promise<AITurnResponse> {
     const ai = new GoogleGenAI({ apiKey: this.apiKey });
     const systemPrompt = selectSystemPrompt(context);
     const userMessage = formatHistoryForPrompt(history, latestSpeech);
+    const primary = geminiModel();
+    const fallback = geminiFallbackModel();
+    const start = Date.now();
+    const deadline = start + AI_BUDGET_MS;
+
+    const attempt = async (model: string, abortMs: number): Promise<AITurnResponse> => {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: userMessage,
+          config: {
+            systemInstruction: systemPrompt,
+            responseMimeType: "application/json",
+            temperature: 0.2,
+            maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
+            thinkingConfig: thinkingConfigFor(model),
+            abortSignal: AbortSignal.timeout(Math.max(1, abortMs)),
+          },
+        });
+        // A response cut off by the output limit is a failure, not a partial answer.
+        const out = parseTurnResponse(response.text, response.candidates?.[0]?.finishReason);
+        trace.model = model;
+        return out;
+      } catch (err) {
+        throw new AIUnavailableError(err);
+      }
+    };
 
     try {
-      const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: userMessage,
-        config: {
-          systemInstruction: systemPrompt,
-          responseMimeType: "application/json",
-          temperature: 0.2,
-          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
-          thinkingConfig: { thinkingBudget: GEMINI_THINKING_BUDGET },
-          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-        },
-      });
-
-      // A response cut off by the output limit is a failure, not a partial answer.
-      return parseTurnResponse(response.text, response.candidates?.[0]?.finishReason);
+      return await attempt(primary, Math.min(GEMINI_TIMEOUT_MS, deadline - Date.now()));
     } catch (err) {
-      throw new AIUnavailableError(err);
+      const first = err as AIUnavailableError;
+      const elapsedMs = Date.now() - start;
+      const remainingMs = deadline - Date.now();
+      if (!shouldRetry({ elapsedMs, remainingMs, timedOut: first.reason === "timeout", hasFallback: fallback !== null })) {
+        throw first;
+      }
+      trace.retry = { from: primary, to: fallback!, reason: first.reason };
+      // The retry gets what is left of the budget, so it never passes the hard stop.
+      return await attempt(fallback!, remainingMs);
     }
   }
 }
-
 // ---------------------------------------------------------------------------
 // Ollama implementation (dev/local)
 // ---------------------------------------------------------------------------
@@ -373,8 +482,11 @@ function formatHistoryForPrompt(
   history: ConversationTurn[],
   latestSpeech: string,
 ): string {
+  // Only the most recent entries: a shorter prompt answers faster, and the
+  // engine already scores the whole call with the rules (the AI may only raise
+  // the score, never lower it).
   const allTurns = [
-    ...history,
+    ...history.slice(-GEMINI_HISTORY_TURNS),
     { speaker: "caller" as const, text: latestSpeech },
   ];
 

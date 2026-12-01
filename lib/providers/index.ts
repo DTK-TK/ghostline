@@ -14,6 +14,8 @@ import type { TelephonyProvider } from "./telephony";
 import { TwilioTelephony, MockTelephony } from "./telephony";
 import type { AIProvider } from "./ai";
 import { GeminiAI, OllamaAI, MockAI } from "./ai";
+import { selectedAIProviderName } from "./select";
+export { selectedAIProviderName };
 
 // ---------------------------------------------------------------------------
 // Factory functions
@@ -43,7 +45,7 @@ function createTelephonyProvider(): TelephonyProvider {
 }
 
 function createAIProvider(): AIProvider {
-  const provider = (process.env.AI_PROVIDER ?? "gemini").toLowerCase();
+  const provider = selectedAIProviderName();
 
   // Safety check: no mock in production
   if (process.env.VERCEL_ENV === "production" && provider === "mock") {
@@ -92,5 +94,5 @@ export function getAI(): AIProvider {
 // ---------------------------------------------------------------------------
 
 export type { TelephonyProvider } from "./telephony";
-export type { AIProvider, ConversationTurn, PersonaContext, AITurnResponse } from "./ai";
+export type { AIProvider, AITrace, ConversationTurn, PersonaContext, AITurnResponse } from "./ai";
 export { AIUnavailableError } from "./ai";

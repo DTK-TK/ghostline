@@ -13,7 +13,7 @@
  */
 
 import { getAI, AIUnavailableError } from "@/lib/providers";
-import type { AITurnResponse, ConversationTurn, PersonaContext } from "@/lib/providers";
+import type { AITurnResponse, AITrace, ConversationTurn, PersonaContext } from "@/lib/providers";
 import { z } from "zod";
 import { AI_HARD_LIMIT_MS, withTimeout } from "@/lib/deadline";
 
@@ -63,6 +63,7 @@ export async function callGemini(
   history: ConversationTurn[],
   latestSpeech: string,
   inTimeWaster = false,
+  trace?: AITrace,
 ): Promise<GeminiResponse> {
   const context: PersonaContext = { familyName, inTimeWaster };
   // getAI() / new GeminiAI() throw a plain Error when GEMINI_API_KEY is
@@ -74,10 +75,11 @@ export async function callGemini(
   } catch (err) {
     throw err instanceof AIUnavailableError ? err : new AIUnavailableError(err);
   }
-  // The provider aborts its request at 4 s; this is the hard stop if it does not
+  // The provider keeps its requests (primary and one retry) inside AI_BUDGET_MS;
+  // this is the hard stop if the SDK does not honour the abort
   // (a hung SDK call must not hold the webhook). Either way: rules-only fallback.
   try {
-    return await withTimeout(provider.generateTurn(history, latestSpeech, context), AI_HARD_LIMIT_MS, "ai");
+    return await withTimeout(provider.generateTurn(history, latestSpeech, context, trace), AI_HARD_LIMIT_MS, "ai");
   } catch (err) {
     throw err instanceof AIUnavailableError ? err : new AIUnavailableError(err);
   }

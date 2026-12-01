@@ -13,12 +13,30 @@
  * rejection. Messages carry a label only, never data from the call.
  */
 
-/** Gemini request limit (audit fix #5, #39). */
-export const GEMINI_TIMEOUT_MS = 4000;
+/**
+ * Gemini request limit (audit fix #5, #39). 5 s: gemini-3.5-flash usually
+ * answers in about 0.6 s, but a measured cold or busy call took 4.8 s.
+ */
+export const GEMINI_TIMEOUT_MS = 5000;
 /** Hard stop around the whole AI call, in case the SDK ignores the abort signal. */
 export const AI_HARD_LIMIT_MS = GEMINI_TIMEOUT_MS + 300;
-/** Outbound callback REST call (Twilio calls.create). */
-export const CALLBACK_START_TIMEOUT_MS = 2500;
+/**
+ * Outbound callback REST call (Twilio calls.create). It runs after the AI in the
+ * same turn, so AI hard stop + this must leave room under VOICE_DEADLINE_MS for
+ * the database and the safe word check: 5.3 s + 1.5 s = 6.8 s of 8 s.
+ */
+export const CALLBACK_START_TIMEOUT_MS = 1500;
+/**
+ * One AI call may make two Gemini requests (primary, then one retry on the
+ * fallback model). Both fit inside this budget, which ends just before the
+ * AI_HARD_LIMIT_MS hard stop so the provider aborts its own request first.
+ */
+export const AI_BUDGET_MS = AI_HARD_LIMIT_MS - 200;
+/** A failure faster than this (503, 429, 400, ...) is worth one retry. */
+export const AI_FAST_FAILURE_MS = 1500;
+/** Retry only if at least this much of the AI budget is left. */
+export const AI_RETRY_MIN_REMAINING_MS = 2500;
+
 /** The whole voice webhook, so the reply always beats Twilio's 10 s. */
 export const VOICE_DEADLINE_MS = 8000;
 

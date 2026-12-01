@@ -58,10 +58,15 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe("the Gemini request", () => {
-  it("turns thinking off, leaves room for the JSON, and limits the wait to 4 s", async () => {
+  it("turns thinking off, leaves room for the JSON, and limits the wait to 5 s", async () => {
+    // Thinking can be off on flash; the lite primary takes MINIMAL (see gemini-retry.test.ts).
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.5-flash");
     generateContent.mockResolvedValue({ text: JSON.stringify(valid) });
     const spy = vi.spyOn(AbortSignal, "timeout");
     await new GeminiAI().generateTurn([], "Hi", ctx);
@@ -70,8 +75,8 @@ describe("the Gemini request", () => {
     expect(GEMINI_THINKING_BUDGET).toBe(0);
     expect(config.maxOutputTokens).toBe(GEMINI_MAX_OUTPUT_TOKENS);
     expect(config.maxOutputTokens).toBeGreaterThanOrEqual(1024);
-    expect(GEMINI_TIMEOUT_MS).toBe(4000);
-    expect(spy).toHaveBeenCalledWith(4000);
+    expect(GEMINI_TIMEOUT_MS).toBe(5000);
+    expect(spy).toHaveBeenCalledWith(5000);
   });
 
   it("the output limit is far above the size of a real reply", () => {
@@ -159,7 +164,8 @@ describe("the engine falls back and logs without caller text", () => {
       text: `{"reply":"${CALLER_WORDS}`,
       candidates: [{ finishReason: "MAX_TOKENS" }],
     });
-    expect(out.reply).toBe("Thank you. Could you tell me more about why you're calling?");
+    // CALLER_WORDS is a reason, so the fallback moves on instead of re-asking it.
+    expect(out.reply).toBe("Thank you. Is there a number where they can reach you?");
     expect(out.riskUpdate.level).toBe("low");
     expect(logged).toContain("Gemini unavailable");
     expect(logged).toContain("truncated");
@@ -193,7 +199,7 @@ describe("a hung Gemini call", () => {
       const err = await settled;
       expect(err).toBeInstanceOf(AIUnavailableError);
       expect((err as AIUnavailableError).reason).toBe("timeout");
-      expect(AI_HARD_LIMIT_MS).toBeLessThan(5000);
+      expect(AI_HARD_LIMIT_MS).toBeLessThan(5500);
     } finally {
       vi.useRealTimers();
     }

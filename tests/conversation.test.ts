@@ -92,7 +92,8 @@ describe("engine: reply guard", () => {
       currentRiskScore: 0,
     });
     expect(out.riskUpdate.level).toBe("low");
-    expect(out.reply).toBe("Thank you. Could you tell me more about why you're calling?");
+    // The caller already said why ("about your appointment"): a follow-up, not a re-ask.
+    expect(out.reply).toBe("Thank you. Is there a number where they can reach you?");
   });
 });
 
@@ -624,9 +625,8 @@ describe("engine: transitions, dedup, fallback, floor, updateCall", () => {
         currentRiskScore: 0,
       });
       expect(out.riskUpdate).toEqual({ score: 45, level: "medium" });
-      expect(out.reply).toBe(
-        "I need a moment. Could you tell me your name and reason for calling?",
-      );
+      // "This is an emergency, I need help" states a reason: no re-ask.
+      expect(out.reply).toBe("Thank you. Is there a number where they can reach you?");
       const details = vi
         .mocked(db.appendEvent)
         .mock.calls.map((c) => c[0] as any)

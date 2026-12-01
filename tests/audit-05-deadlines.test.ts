@@ -186,10 +186,11 @@ describe("the turn route answers in time while things hang", () => {
     const xml = await res.text();
     expect(res.status).toBe(200);
     expect(parseTwiml(xml)).toEqual(["Gather", "Say", "Redirect"]);
-    expect(xml).toContain("Could you tell me more about why you");
+    // The caller gave a reason ("calling about your appointment"), so the fallback does not re-ask it.
+    expect(xml).toContain("Is there a number where they can reach you?");
     expect(mem.calls.ai).toBe(1);
-    expect(ms).toBeGreaterThanOrEqual(4000);
-    expect(ms).toBeLessThan(5000);
+    expect(ms).toBeGreaterThanOrEqual(5000);
+    expect(ms).toBeLessThan(5500);
     console.info(`[audit-5] Gemini hangs: replied after ${ms} virtual ms`);
   });
 

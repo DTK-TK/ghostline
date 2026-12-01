@@ -95,7 +95,8 @@ describe("GeminiAI request config and failure handling", () => {
     generateContent.mockResolvedValue({ text: JSON.stringify(validResponse) });
     await new GeminiAI().generateTurn([], "Hi", ctx);
     const req = generateContent.mock.calls[0]![0];
-    expect(req.model).toBe("gemini-2.5-flash");
+    // gemini-2.5-flash answers HTTP 404 for new keys; see DEFAULT_GEMINI_MODEL.
+    expect(req.model).toBe("gemini-3.5-flash-lite");
     expect(req.config.responseMimeType).toBe("application/json");
     expect(req.config.abortSignal).toBeInstanceOf(AbortSignal);
   });
@@ -138,7 +139,7 @@ describe("GeminiAI request config and failure handling", () => {
         () => null,
         (e: unknown) => e,
       );
-      expect(timeoutSpy).toHaveBeenCalledWith(4000);
+      expect(timeoutSpy).toHaveBeenCalledWith(5000);
       controller.abort();
       expect(await result).toBeInstanceOf(AIUnavailableError);
     } finally {
