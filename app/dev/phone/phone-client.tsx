@@ -35,6 +35,8 @@ import type { TimeWastedView } from "@/lib/time-waster";
 import { InputBar } from "./input-bar";
 import { postTurn } from "@/lib/dev-phone/post-turn";
 import { getRecognitionCtor, startVoiceInput } from "@/lib/dev-phone/voice-input";
+import { createVoiceOutput } from "@/lib/dev-phone/voice-output";
+import type { VoiceOutput } from "@/lib/dev-phone/voice-output";
 import type { VoiceHandle } from "@/lib/dev-phone/voice-input";
 
 // ---------------------------------------------------------------------------
@@ -146,13 +148,20 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   // ── Refs ──────────────────────────────────────────────────────────────────
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const voiceRef = useRef<VoiceHandle | null>(null);
+  const voiceOutRef = useRef<VoiceOutput | null>(null);
   // Always the latest handleSend, so a voice result never calls a stale closure.
   const sendRef = useRef<(text?: string) => Promise<void>>(async () => {});
 
   // Feature-detect speech recognition once, on the client. Stop it on unmount.
   useEffect(() => {
     setVoiceSupported(getRecognitionCtor(window) !== null);
-    return () => voiceRef.current?.cancel();
+    if (window.speechSynthesis && typeof window.SpeechSynthesisUtterance === "function") {
+      voiceOutRef.current = createVoiceOutput(window.speechSynthesis, window.SpeechSynthesisUtterance);
+    }
+    return () => {
+      voiceRef.current?.cancel();
+      voiceOutRef.current?.cancel();
+    };
   }, []);
   // ---------------------------------------------------------------------------
   // Auto-scroll
@@ -198,13 +207,10 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   // ---------------------------------------------------------------------------
   // Speech synthesis — speak a reply aloud
   // ---------------------------------------------------------------------------
+  // Grandma always speaks as a gentle older woman (lib/dev-phone/voice-output.ts), and her
+  // replies are always shown as text too, so a browser without speech still works.
   const speak = useCallback((text: string) => {
-    if (typeof window === "undefined" || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(text);
-    utt.rate = 0.9;
-    utt.pitch = 1.0;
-    window.speechSynthesis.speak(utt);
+    void voiceOutRef.current?.speak(text).catch(() => undefined);
   }, []);
 
   // ---------------------------------------------------------------------------
@@ -400,7 +406,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   // Hang up
   // ---------------------------------------------------------------------------
   const handleHangUp = () => {
-    window.speechSynthesis?.cancel();
+    voiceOutRef.current?.cancel();
     voiceRef.current?.cancel();
     voiceRef.current = null;
     setPhase("ended");

@@ -19,6 +19,14 @@ import twilio from "twilio";
 import { normaliseBaseUrl } from "@/lib/base-url";
 
 const { VoiceResponse } = twilio.twiml;
+/**
+ * The one voice every <Say> uses, on the real phone line: a warm female
+ * neural voice (Amazon Polly via Twilio), instead of Twilio's default voice,
+ * which is male. Change it here and every spoken line changes with it. The
+ * browser phone (/dev/phone) picks a matching female voice in
+ * lib/dev-phone/voice-output.ts.
+ */
+export const GHOSTLINE_VOICE = { voice: "Polly.Joanna-Neural", language: "en-US" } as const;
 
 function turnUrl(baseUrl: string): string {
   return `${normaliseBaseUrl(baseUrl)}/api/voice/turn`;
@@ -40,7 +48,7 @@ export function greetingTwiml(familyName: string, baseUrl: string): string {
     action: turnUrl(baseUrl),
     method: "POST",
   });
-  gather.say(
+  gather.say(GHOSTLINE_VOICE, 
     `You've reached the ${familyName} residence. ` +
       "This call is screened by Ghostline. " +
       "Please say your name and why you're calling.",
@@ -65,7 +73,7 @@ export function replyTwiml(text: string, baseUrl: string): string {
     action: turnUrl(baseUrl),
     method: "POST",
   });
-  gather.say(text);
+  gather.say(GHOSTLINE_VOICE, text);
   r.redirect({ method: "POST" }, turnUrl(baseUrl));
   return r.toString();
 }
@@ -96,7 +104,7 @@ export function connectTwiml(
   opts: { say?: string } = {},
 ): string {
   const r = new VoiceResponse();
-  if (opts.say) r.say(opts.say);
+  if (opts.say) r.say(GHOSTLINE_VOICE, opts.say);
   const dial = r.dial({
     callerId: twilioNumber,
     timeout: DIAL_TIMEOUT_SECONDS,
@@ -112,7 +120,7 @@ export function connectTwiml(
  */
 export function blockTwiml(): string {
   const r = new VoiceResponse();
-  r.say("I'm not able to connect this call. Goodbye.");
+  r.say(GHOSTLINE_VOICE, "I'm not able to connect this call. Goodbye.");
   r.hangup();
   return r.toString();
 }
@@ -123,7 +131,7 @@ export function blockTwiml(): string {
  */
 export function goodbyeTwiml(line: string): string {
   const r = new VoiceResponse();
-  r.say(line);
+  r.say(GHOSTLINE_VOICE, line);
   r.hangup();
   return r.toString();
 }
@@ -135,7 +143,7 @@ export function goodbyeTwiml(line: string): string {
  */
 export function messageTwiml(): string {
   const r = new VoiceResponse();
-  r.say(
+  r.say(GHOSTLINE_VOICE, 
     "I'm not able to connect this call right now. " +
       "Please leave a message after the tone.",
   );
@@ -165,7 +173,7 @@ function holdCheckUrl(baseUrl: string, n: number): string {
  */
 export function holdTwiml(baseUrl: string, n: number, say?: string): string {
   const r = new VoiceResponse();
-  if (say) r.say(say);
+  if (say) r.say(GHOSTLINE_VOICE, say);
   r.pause({ length: 10 });
   r.redirect({ method: "POST" }, holdCheckUrl(baseUrl, n));
   return r.toString();
@@ -177,14 +185,14 @@ export function holdTwiml(baseUrl: string, n: number, say?: string): string {
  */
 export function holdEndTwiml(challenge: string, baseUrl: string): string {
   const r = new VoiceResponse();
-  r.say("Thank you for waiting.");
+  r.say(GHOSTLINE_VOICE, "Thank you for waiting.");
   const gather = r.gather({
     input: ["speech"],
     speechTimeout: "auto",
     action: turnUrl(baseUrl),
     method: "POST",
   });
-  gather.say(challenge);
+  gather.say(GHOSTLINE_VOICE, challenge);
   r.redirect({ method: "POST" }, turnUrl(baseUrl));
   return r.toString();
 }
@@ -230,8 +238,8 @@ export function callbackPromptTwiml(
     action: resultUrl,
     method: "POST",
   });
-  gather.say(callbackPromptText(claimedName, familyName));
-  r.say("We did not get a response. Goodbye.");
+  gather.say(GHOSTLINE_VOICE, callbackPromptText(claimedName, familyName));
+  r.say(GHOSTLINE_VOICE, "We did not get a response. Goodbye.");
   r.hangup();
   return r.toString();
 }
@@ -239,7 +247,7 @@ export function callbackPromptTwiml(
 /** Spoken to the family member after a digit; also the empty status reply. */
 export function callbackThanksTwiml(): string {
   const r = new VoiceResponse();
-  r.say("Thank you. Goodbye.");
+  r.say(GHOSTLINE_VOICE, "Thank you. Goodbye.");
   r.hangup();
   return r.toString();
 }
@@ -259,7 +267,7 @@ export function emptyTwiml(): string {
  */
 export function silenceGoodbyeTwiml(): string {
   const r = new VoiceResponse();
-  r.say("I'm sorry, I couldn't hear you. Please call back. Goodbye.");
+  r.say(GHOSTLINE_VOICE, "I'm sorry, I couldn't hear you. Please call back. Goodbye.");
   r.record({ maxLength: 120, playBeep: true });
   return r.toString();
 }
@@ -275,7 +283,7 @@ export function silenceGoodbyeTwiml(): string {
  */
 export function errorFallbackTwiml(): string {
   const r = new VoiceResponse();
-  r.say(
+  r.say(GHOSTLINE_VOICE, 
     "We're experiencing a brief interruption. " +
       "Please leave a message after the tone.",
   );
