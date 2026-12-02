@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CassetteTape } from "lucide-react";
 import { NavLinks } from "./nav-links";
+import { isDemoMode } from "@/lib/demo-mode";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,7 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <CassetteTape aria-hidden="true" className="size-7" />
             <span className="font-mono text-xl font-bold tracking-widest">GHOSTLINE</span>
           </Link>
-          <NavLinks />
+          <NavLinks showTryCall={isDemoMode()} />
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 text-base">{children}</main>

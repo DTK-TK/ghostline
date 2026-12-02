@@ -16,6 +16,7 @@ vi.mock("@/lib/conversation", () => ({ engine }));
 
 import { POST as voiceTurn } from "@/app/api/voice/turn/route";
 import { POST as devTurn } from "@/app/api/dev/phone/turn/route";
+import { stubDevPasscode, authHeaders } from "./helpers/dev-auth";
 
 const SCRIPT = ["Hello, this is your grandson", "", "I need gift cards right now"];
 const STATES = ["screening", "screening", "scam_blocked"] as const;
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.stubEnv("VERCEL_ENV", "");
   vi.stubEnv("NODE_ENV", "development"); // signature bypass is development-only (audit fix #6)
   vi.stubEnv("ENABLE_DEV_TOOLS", "true");
+  stubDevPasscode();
   vi.stubEnv("PUBLIC_BASE_URL", "https://ghostline.test");
   // ended_at is written with the current time; freeze it so both runs match.
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -76,6 +78,7 @@ describe("processTurn parity: voice route and dev phone", () => {
       await devTurn(
         new Request("https://ghostline.test/api/dev/phone/turn", {
           method: "POST",
+          headers: authHeaders(),
           body: JSON.stringify({ callSid: "CA_TEST_0001", speechResult: speech }),
         }),
       );

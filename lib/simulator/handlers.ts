@@ -10,6 +10,7 @@ import { getDemoHousehold, getSimulatedCallStarts } from "@/lib/db";
 import { SimulatorError, nextStep, startSimulation } from "@/lib/simulator/run";
 import { getScenario } from "@/lib/simulator/scenarios";
 import { DAY_MS, checkLimits } from "@/lib/simulator/limits";
+import { isDemoMode } from "@/lib/demo-mode";
 
 export interface HandlerResult {
   status: number;
@@ -26,7 +27,7 @@ export function simulatorEnabled(): boolean {
 
 /** True when SMS alerts would go out through real Twilio. */
 export function willSendRealSms(): boolean {
-  return process.env.MOCK_TELEPHONY !== "true";
+  return process.env.MOCK_TELEPHONY !== "true" && !isDemoMode();
 }
 
 const notFound = (): HandlerResult => ({ status: 404, body: { error: "Not found" } });

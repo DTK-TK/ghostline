@@ -26,10 +26,9 @@ describe("migration 0007 (audit fixes #1 and #4)", () => {
     expect(migration0007).toMatch(/CREATE UNIQUE INDEX IF NOT EXISTS \w+\s+ON family_members \(household_id, phone\)/);
   });
 
-  it("is the last migration, in number order", () => {
+  it("is followed only by later migrations, in number order", () => {
     const files = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
-    expect(files.at(-1)).toBe("0007_twilio_number.sql");
-    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007"]);
+    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]);
   });
 });
 

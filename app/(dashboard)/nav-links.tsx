@@ -10,7 +10,10 @@ const LINKS = [
   { href: "/calls", label: "Calls", prefix: "/calls" },
 ] as const;
 
-export function NavLinks() {
+export const TRY_CALL = { href: "/dev/phone", label: "Try a call" } as const;
+
+/** `showTryCall` is true only when DEMO_MODE=true (decided by the server layout). */
+export function NavLinks({ showTryCall = false }: { showTryCall?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Main">
@@ -33,6 +36,16 @@ export function NavLinks() {
             </li>
           );
         })}
+        {showTryCall && (
+          <li>
+            <Link
+              href={TRY_CALL.href}
+              className={cn(buttonVariants({ variant: "outline" }), "h-10 px-4 text-base")}
+            >
+              {TRY_CALL.label}
+            </Link>
+          </li>
+        )}
       </ul>
     </nav>
   );

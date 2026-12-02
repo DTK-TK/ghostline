@@ -45,7 +45,7 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
 
    | Variable | What it is |
    | --- | --- |
-   | `TWILIO_ACCOUNT_SID` | Twilio account SID. Not needed with `MOCK_TELEPHONY=true`. |
+   | `TWILIO_ACCOUNT_SID` | Twilio account SID. Not needed with `MOCK_TELEPHONY=true`, or in production with `DEMO_MODE=true`. |
    | `TWILIO_AUTH_TOKEN` | Twilio auth token, used to send SMS and to validate webhook signatures. Keep it secret. |
    | `TWILIO_PHONE_NUMBER` | The Twilio number that receives calls and sends SMS. |
    | `GEMINI_API_KEY` | Google Gemini API key. Not needed with `AI_PROVIDER=mock`. |
@@ -58,11 +58,12 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
    | `OLLAMA_URL`, `OLLAMA_MODEL` | Commented out by default. Ollama endpoint (`http://localhost:11434`) and model (`llama3.2`) when `AI_PROVIDER=ollama`. |
    | `TIME_WASTER_SECONDS` | Maximum seconds the grandmother persona keeps a HIGH-risk caller. Default 180. Larger values are clamped to 180. Invalid or non-positive values fall back to 180. |
    | `ENABLE_SIMULATOR` | `true` enables the "Simulate a call" button and `/api/simulate` (demo household only). Keep `false` in production unless you want the demo. |
-   | `ENABLE_DEV_TOOLS` | `true` enables `/dev/phone` and `/api/dev/phone/*` outside local development. Always off when `VERCEL_ENV=production`. |
+   | `ENABLE_DEV_TOOLS` | `true` enables `/dev/phone` and `/api/dev/phone/*` outside local development. Always off when `VERCEL_ENV=production` (use `DEMO_MODE` there). |
+   | `DEMO_MODE` | Commented out by default. `true` is for the public judging deployment. See "Demo mode" below. |
    | `SIMULATOR_SAFE_WORD` | The safe word the simulator's scripted caller says. A demo value only, never a real family safe word. |
    | `DASHBOARD_PASSCODE` | Passcode for the dashboard. Required: the dashboard stays closed if unset. |
 
-   Production refuses to start with `MOCK_TELEPHONY=true`, `AI_PROVIDER=mock` or `ollama`, or an unknown `AI_PROVIDER`.
+   Production refuses to start with `MOCK_TELEPHONY=true`, `AI_PROVIDER=mock` or `ollama`, or an unknown `AI_PROVIDER`. These checks stay on in demo mode.
 
    For a no-Twilio, no-Gemini test setup, set `MOCK_TELEPHONY=true` and `AI_PROVIDER=mock`.
 
@@ -76,6 +77,7 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
    supabase/migrations/0005_alert_unique.sql
    supabase/migrations/0006_fraud_report_unique.sql
    supabase/migrations/0007_twilio_number.sql
+   supabase/migrations/0008_dev_phone_turns.sql
    ```
 
 4. Load the demo household with `supabase/seeds/demo.sql`. It creates household "Sun" (marked `is_demo`), two family members who get alerts, one trusted contact, and a bcrypt-hashed demo safe word. It is safe to run more than once. Values come from `set_config('app.seed_*', ...)` lines placed before it in the same script (listed at the top of the file); unset or empty values fall back to fake 555 placeholders. `twilio_number` is the Ghostline number callers dial (it finds the household) and `senior_phone` is the real phone a call is put through to. Use only teammates' verified numbers.
@@ -87,11 +89,19 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
    ```
 
 6. Open the pages:
-   - `/dev/phone`: a browser phone that runs the real conversation engine with no Twilio call. Type or speak as the caller. A Mock Inbox panel shows the SMS and callback rows (numbers show the last four digits only). Available in local development, or when `ENABLE_DEV_TOOLS=true`. See `DEV-PHONE.md`.
+   - `/dev/phone`: a browser phone that runs the real conversation engine with no Twilio call. Type or speak as the caller. A Mock Inbox panel shows the SMS and callback rows (numbers show the last four digits only). Available in local development, when `ENABLE_DEV_TOOLS=true`, or when `DEMO_MODE=true`, and always behind the dashboard passcode cookie. See `DEV-PHONE.md`.
    - `/live`: the family dashboard. Enter `DASHBOARD_PASSCODE` on the unlock page first. `/calls` lists past calls.
 
 To take real calls, point your Twilio number's voice webhook at `POST <PUBLIC_BASE_URL>/api/voice/incoming` and its status callback at `<PUBLIC_BASE_URL>/api/voice/status`.
 
+## Demo mode
+`DEMO_MODE=true` turns a production deployment into a safe public demo for judges:
+- Telephony is simulated. `MockTelephony` is used, so no real calls or SMS go out; alert SMS and callback rows are written to `mock_messages` and show in the Mock Inbox on `/dev/phone`.
+- `/dev/phone` and `/api/dev/phone/*` are enabled, but only for visitors who have entered `DASHBOARD_PASSCODE` (the dashboard cookie). Without it they redirect to `/unlock` or answer 401. This passcode check applies in every mode, not only demo. The senior's number is masked on `/dev/phone`.
+- Every page shows the banner "Demo mode: calls and texts are simulated in your browser." The dashboard nav gets a **Try a call** link to `/dev/phone`.
+- `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after that) to protect the Gemini free quota. The session is a random httpOnly cookie, and the counts live in the `dev_phone_turns` table (migration `0008`). The simulator keeps its own limits (one run per 30 seconds, 50 per day).
+- The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires `DASHBOARD_PASSCODE`, `PUBLIC_BASE_URL`, `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Only the `TWILIO_*` variables become optional. Real Twilio webhooks stay closed without `TWILIO_AUTH_TOKEN`.
+- Set `DEMO_MODE` in the Vercel project settings and redeploy. Only the exact value `true` enables it.
 ## For judges
 
 Fill in the placeholders below before submitting.

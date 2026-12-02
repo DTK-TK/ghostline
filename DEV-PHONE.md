@@ -5,7 +5,7 @@
 A browser-based phone simulator that calls the same code paths as real Twilio webhooks, allowing full end-to-end testing without a live phone or Twilio account.
 
 **URL:** `/dev/phone`  
-**Gate:** `devToolsEnabled()` in `lib/dev-gate.ts`. Enabled only when `VERCEL_ENV` is not `production` AND (`ENABLE_DEV_TOOLS=true` OR `NODE_ENV=development`). So local `next dev` works; a Vercel preview returns 404 unless `ENABLE_DEV_TOOLS=true` is set; production is always 404.
+**Gate:** `devToolsEnabled()` in `lib/dev-gate.ts`. Enabled when `DEMO_MODE=true` (any environment, including production), or when `VERCEL_ENV` is not `production` AND (`ENABLE_DEV_TOOLS=true` OR `NODE_ENV=development`). Otherwise 404. On top of that, every `/dev` and `/api/dev` request needs the dashboard passcode cookie (`proxy.ts`, checked again in `devAccessDenied()`); without it pages redirect to `/unlock` and API routes answer 401. The senior's number is masked in the household dropdown. With `DEMO_MODE=true`, `/api/dev/phone/turn` allows 30 turns per session per 10 minutes.
 
 ---
 

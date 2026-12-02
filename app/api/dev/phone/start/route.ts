@@ -5,14 +5,15 @@
  * replicating the logic of /api/voice/incoming without Twilio signature
  * validation or TwiML.
  *
- * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts).
+ * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts), and 401 without the
+ * dashboard passcode cookie (devAccessDenied).
  *
  * Body: { fromNumber: string, householdId: string (uuid) }
  * The household is picked by id (the dev phone dropdown), not by a phone number.
  * Response: { callSid: string; callId: string; reply: string; state: string }
  */
 
-import { devToolsEnabled, devToolsNotFound } from "@/lib/dev-gate";
+import { devAccessDenied } from "@/lib/dev-gate";
 import {
   getHousehold,
   isTrustedContact,
@@ -24,7 +25,8 @@ export const runtime = "nodejs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: Request): Promise<Response> {
-  if (!devToolsEnabled()) return devToolsNotFound();
+  const denied = devAccessDenied(req);
+  if (denied) return denied;
 
   try {
     const body = await req.json() as { fromNumber?: string; householdId?: string };

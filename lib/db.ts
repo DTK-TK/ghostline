@@ -527,6 +527,22 @@ export async function getSimulatedCallStarts(householdId: string, sinceIso: stri
   return ((data ?? []) as { started_at: string }[]).map((r) => r.started_at);
 }
 
+/** created_at of one browser-phone session's turns since `sinceIso` (DEMO_MODE rate limit). */
+export async function getDevPhoneTurnTimes(sessionId: string, sinceIso: string): Promise<string[]> {
+  const { data, error } = await adminDb()
+    .from("dev_phone_turns")
+    .select("created_at")
+    .eq("session_id", sessionId)
+    .gte("created_at", sinceIso)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  return ((data ?? []) as { created_at: string }[]).map((r) => r.created_at);
+}
+export async function recordDevPhoneTurn(sessionId: string): Promise<void> {
+  const { error } = await adminDb().from("dev_phone_turns").insert({ session_id: sessionId });
+  if (error) throw error;
+}
 /** One query: call_id -> fraud report id for the given calls. */
 export async function getFraudReportIds(callIds: string[]): Promise<Record<string, string>> {
   if (callIds.length === 0) return {};

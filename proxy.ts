@@ -1,11 +1,12 @@
 /**
  * Dashboard passcode gate (Next.js proxy, formerly middleware).
  *
+ * /dev/* and /api/dev/* are protected too (audit fix #22), on top of their own
+ * dev-tools gate in lib/dev-gate.ts.
  * Protected: dashboard pages, /calls/*, /reports/*, settings, /api/live,
  * /api/simulate and everything else not excluded below.
  * Not covered (excluded by the matcher):
  *   /api/voice/*, /api/sms/*  Twilio webhooks, validated by X-Twilio-Signature
- *   /dev/*, /api/dev/*        governed by their own dev-tools gate
  *   /unlock, /api/unlock      the passcode page and its submit route
  *   _next assets, favicon
  * Fails closed: with DASHBOARD_PASSCODE unset nothing is let through.
@@ -51,6 +52,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/voice|api/sms|api/dev|api/unlock|dev|unlock|_next/static|_next/image|favicon\\.ico).*)",
+    "/((?!api/voice|api/sms|api/unlock|unlock|_next/static|_next/image|favicon\\.ico).*)",
   ],
 };

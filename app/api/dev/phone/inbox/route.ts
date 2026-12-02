@@ -4,12 +4,13 @@
  * Dev-only. Returns all rows from mock_messages, newest first.
  * Used by the Mock Inbox panel in /dev/phone.
  *
- * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts).
+ * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts), and 401 without the
+ * dashboard passcode cookie (devAccessDenied).
  *
  * Response: { messages: MockMessageRow[] }
  */
 
-import { devToolsEnabled, devToolsNotFound } from "@/lib/dev-gate";
+import { devAccessDenied } from "@/lib/dev-gate";
 import { adminDb } from "@/lib/db";
 import { maskPhone, maskPhonesInText } from "@/lib/phone";
 import { z } from "zod";
@@ -27,7 +28,8 @@ const MockMessageSchema = z.object({
 export type MockMessageRow = z.infer<typeof MockMessageSchema>;
 
 export async function GET(req: Request): Promise<Response> {
-  if (!devToolsEnabled()) return devToolsNotFound();
+  const denied = devAccessDenied(req);
+  if (denied) return denied;
 
   // Allow optional ?since=ISO8601 to poll for new messages only.
   const url = new URL(req.url);

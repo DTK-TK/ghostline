@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => ({ getCallEvents }));
 
 import { POST } from "@/app/api/dev/phone/turn/route";
 import { CALLBACK_BUTTONS } from "@/lib/dev-phone-buttons";
+import { stubDevPasscode, authHeaders } from "./helpers/dev-auth";
 
 const FULL_NUMBER = "+14165550123";
 
@@ -17,6 +18,7 @@ function turn() {
   return POST(
     new Request("http://localhost/api/dev/phone/turn", {
       method: "POST",
+      headers: authHeaders(),
       body: JSON.stringify({ callSid: "CA1", speechResult: "hello" }),
     }),
   );
@@ -36,6 +38,7 @@ function result(nextState: string, hangup?: boolean) {
 
 beforeEach(() => {
   vi.stubEnv("ENABLE_DEV_TOOLS", "true");
+  stubDevPasscode();
   processTurn.mockReset().mockResolvedValue(result("screening"));
   getCallEvents.mockReset().mockResolvedValue([]);
 });

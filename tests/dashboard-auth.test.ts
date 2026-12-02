@@ -107,12 +107,12 @@ describe("proxy", () => {
     expect(proxy(req("/api/live")).status).toBe(503);
   });
 
-  it("matcher leaves webhooks, dev tools and the unlock routes outside", () => {
+  it("matcher leaves webhooks and the unlock routes outside, and covers dev tools (audit #22)", () => {
     const re = new RegExp(`^${config.matcher[0]}$`);
-    for (const p of ["/api/voice/incoming", "/api/sms/in", "/dev/phone", "/api/dev/phone/turn", "/unlock", "/api/unlock"]) {
+    for (const p of ["/api/voice/incoming", "/api/sms/in", "/unlock", "/api/unlock"]) {
       expect(re.test(p), p).toBe(false);
     }
-    for (const p of ["/live", "/calls/1", "/reports/1", "/settings", "/api/live", "/api/settings/household"]) {
+    for (const p of ["/live", "/dev/phone", "/api/dev/phone/turn", "/api/dev/phone/inbox", "/calls/1", "/reports/1", "/settings", "/api/live", "/api/settings/household"]) {
       expect(re.test(p), p).toBe(true);
     }
   });

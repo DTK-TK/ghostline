@@ -10,7 +10,8 @@
  * lib/callback.ts): first result wins, confirmed lowers the score by 40,
  * denied goes on the HIGH path (time-waster or blocked) and sends the alert.
  *
- * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts).
+ * Returns 404 unless devToolsEnabled() (lib/dev-gate.ts), and 401 without the
+ * dashboard passcode cookie (devAccessDenied).
  *
  * Body: { callSid: string; digit: "1" | "2" | "0" }
  * Response: {
@@ -25,7 +26,7 @@
 import { recordCallbackResult } from "@/lib/callback";
 import type { CallbackOutcome } from "@/lib/callback";
 import { getCallBySid } from "@/lib/db";
-import { devToolsEnabled, devToolsNotFound } from "@/lib/dev-gate";
+import { devAccessDenied } from "@/lib/dev-gate";
 
 export const runtime = "nodejs";
 
@@ -36,7 +37,8 @@ const DIGIT_OUTCOME: Record<string, CallbackOutcome> = {
 };
 
 export async function POST(req: Request): Promise<Response> {
-  if (!devToolsEnabled()) return devToolsNotFound();
+  const denied = devAccessDenied(req);
+  if (denied) return denied;
 
   try {
     const body = (await req.json()) as { callSid?: string; digit?: string };

@@ -15,6 +15,7 @@ import { TwilioTelephony, MockTelephony } from "./telephony";
 import type { AIProvider } from "./ai";
 import { GeminiAI, OllamaAI, MockAI } from "./ai";
 import { selectedAIProviderName } from "./select";
+import { isDemoMode } from "@/lib/demo-mode";
 export { selectedAIProviderName };
 
 // ---------------------------------------------------------------------------
@@ -25,18 +26,19 @@ let _telephony: TelephonyProvider | null = null;
 let _ai: AIProvider | null = null;
 
 function createTelephonyProvider(): TelephonyProvider {
-  const useMock = process.env.MOCK_TELEPHONY === "true";
+  const mockFlag = process.env.MOCK_TELEPHONY === "true";
 
-  // Safety check: no mock in production
-  if (process.env.VERCEL_ENV === "production" && useMock) {
+  // Safety check: no MOCK_TELEPHONY in production. DEMO_MODE=true is the one
+  // supported way to run simulated telephony there (public judging deployment).
+  if (process.env.VERCEL_ENV === "production" && mockFlag) {
     throw new Error(
       "MOCK_TELEPHONY=true is not allowed in production (VERCEL_ENV=production). " +
       "Set MOCK_TELEPHONY=false or unset it.",
     );
   }
 
-  if (useMock) {
-    console.log("[Providers] Using MockTelephony (dev/test mode)");
+  if (mockFlag || isDemoMode()) {
+    console.log(`[Providers] Using MockTelephony (${isDemoMode() ? "demo mode" : "dev/test mode"})`);
     return new MockTelephony();
   }
 

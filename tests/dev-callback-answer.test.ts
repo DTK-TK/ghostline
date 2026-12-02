@@ -9,6 +9,7 @@ vi.mock("@/lib/callback", () => ({ recordCallbackResult: record }));
 vi.mock("@/lib/db", () => ({ getCallBySid }));
 
 import { POST } from "@/app/api/dev/phone/callback-answer/route";
+import { stubDevPasscode, authHeaders } from "./helpers/dev-auth";
 
 const CALL = { id: "c1", state: "screening", risk_score: 45, risk_level: "medium" };
 
@@ -16,6 +17,7 @@ function answer(digit: string, callSid = "CA1") {
   return POST(
     new Request("http://localhost/api/dev/phone/callback-answer", {
       method: "POST",
+      headers: authHeaders(),
       body: JSON.stringify({ callSid, digit }),
     }),
   );
@@ -23,6 +25,7 @@ function answer(digit: string, callSid = "CA1") {
 
 beforeEach(() => {
   vi.stubEnv("ENABLE_DEV_TOOLS", "true");
+  stubDevPasscode();
   record.mockReset();
   getCallBySid.mockReset().mockResolvedValue(CALL);
   record.mockResolvedValue({ recorded: true, call: CALL, level: "low", score: 5, state: "screening" });

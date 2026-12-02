@@ -64,6 +64,7 @@ import { alertCall } from "@/lib/alert-call";
 import { handleCallStatus } from "@/lib/voice-status";
 import { MockTelephony } from "@/lib/providers/telephony";
 import { GET as inboxGET } from "@/app/api/dev/phone/inbox/route";
+import { stubDevPasscode, authHeaders } from "./helpers/dev-auth";
 (globalThis as unknown as { __Mock: unknown }).__Mock = MockTelephony;
 
 const context: AlertContext = {
@@ -224,11 +225,12 @@ describe("task 21: inbox route masks numbers", () => {
   it("returns only masked numbers, also inside the body", async () => {
     vi.stubEnv("ENABLE_DEV_TOOLS", "true");
     vi.stubEnv("VERCEL_ENV", "");
+    stubDevPasscode();
     mem.rows = [
       { id: "1", to_number: "+14165550123", body: "Call +14165550123 now", kind: "sms", created_at: "2026-01-01T00:00:00Z" },
       { id: "2", to_number: "+14165550123", body: JSON.stringify({ originalCallSid: "CA1", claimedName: "Sam" }), kind: "callback_call", created_at: "2026-01-01T00:00:01Z" },
     ];
-    const res = await inboxGET(new Request("http://localhost/api/dev/phone/inbox"));
+    const res = await inboxGET(new Request("http://localhost/api/dev/phone/inbox", { headers: authHeaders() }));
     const text = await res.text();
     expect(res.status).toBe(200);
     expect(text).not.toContain("14165550123");
