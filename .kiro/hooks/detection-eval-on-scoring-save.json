@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Detection eval on scoring save",
+      "trigger": "PostFileSave",
+      "description": "When a file under lib/scoring/ is saved, replay all 70 eval fixtures through the real engine with the AI off (rules only) and fail loudly if any scam that reached HIGH no longer does.",
+      "matcher": "lib[\\\\/]scoring[\\\\/]",
+      "action": {
+        "type": "agent",
+        "prompt": "A file under lib/scoring/ was just saved. Run `npm run check:detection` now (it replays all 70 eval fixtures through the real engine with the AI unavailable, i.e. rules only; same data as `npx tsx scripts/eval-detection.ts --mode=rules`). Every scam must still reach HIGH; the two documented gaps (scam-tech-3 and eval-scam-romance-1) must stay at least MEDIUM; every legitimate call must stay LOW. If the check fails, say so loudly at the very top of your reply, name each scam fixture that dropped below HIGH, and fix the rule or weight (also keep .kiro/steering/scam-rules.md in step with lib/scoring/rules.ts). Never edit a fixture or loosen tests/detection-eval-fixtures.test.ts to make it pass. If it passes, report one line with the test count."
+      }
+    }
+  ]
+}

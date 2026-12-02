@@ -44,6 +44,8 @@ export interface AlertContext {
   level: RiskLevel;
   /** What the caller claimed their identity was, or null. */
   claimedIdentity: string | null;
+  /** The kind of scam (lib/scam-type.ts), or absent. Said in the SMS as "Looks like a ...". */
+  scamType?: string | null;
   /** Dollar / other amount mentioned, verbatim, or null. */
   requestedAmount: string | null;
   /** Payment method mentioned (e.g. "gift card"), or null. */
@@ -58,15 +60,6 @@ export interface AlertContext {
 // Message builders
 // ---------------------------------------------------------------------------
 
-/** CAFC-complaint scam type guess from call data. */
-function guessScamType(context: AlertContext): string {
-  if (context.paymentMethod) return "payment scam";
-  if (context.claimedIdentity?.toLowerCase().match(/cra|irs|revenue|tax/)) return "government impersonation";
-  if (context.claimedIdentity?.toLowerCase().match(/microsoft|apple|support/)) return "tech support scam";
-  if (context.claimedIdentity?.toLowerCase().match(/police|rcmp|court|lawyer/)) return "authority impersonation";
-  return "suspicious call";
-}
-
 /**
  * Build the primary risk-alert SMS body.
  * Kept to <= 320 characters for predictable two-segment delivery.
@@ -76,6 +69,9 @@ export function buildAlertSms(
   dashboardUrl: string,
 ): string {
   const { level, claimedIdentity, requestedAmount, paymentMethod, safeWordResult, callbackResult } = context;
+  // Our own fixed wording (ASCII), never caller text. "suspicious call" adds nothing, so it is left out.
+  const type =
+    context.scamType && context.scamType !== "suspicious call" ? `Looks like a ${context.scamType}. ` : "";
   const tag = level === "critical" ? "HIGH" : level.toUpperCase();
 
   // The SIMULATED prefix and the link count toward the limit. Only the
@@ -86,7 +82,7 @@ export function buildAlertSms(
   const text = fitFields(
     { who: claimedIdentity, amount: requestedAmount, payment: paymentMethod },
     (f) =>
-      `${prefix}GHOSTLINE ${tag}: Caller claims to be ${f.who}. ` +
+      `${prefix}GHOSTLINE ${tag}: ${type}Caller claims to be ${f.who}. ` +
       `Amount: ${f.amount}. Payment: ${f.payment}. ` +
       `Safe word: ${safeWordResult}. Callback: ${callbackResult}.`,
     suffix.length,

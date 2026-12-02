@@ -1,74 +1,138 @@
 # Ghostline
 
-Ghostline is a resurrected 1980s answering machine for seniors. Every call reaches Ghostline first: known contacts ring straight through, and unknown callers are screened by an AI voice that scores the call for scam signals and alerts the family. It is our entry for Kiroween 2026, Resurrection category (dead tech brought back to life).
+Ghostline resurrects the answering machine as an AI call screener that protects seniors from phone scams.
 
-Ghostline never claims to detect deepfake voices. The defence is the family safe word: a voice clone can copy a voice but not a secret.
+Kiroween 2026, **Resurrection** category (dead tech brought back to life). Built by a team of students with Kiro.
+Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/ghostline | License: MIT
+
+## Try it (judges)
+
+- **Live site:** https://ghostline-fmcr.vercel.app
+- **Passcode:** `ghost-demo-2026` (the site asks for it on first visit)
+- **Demo safe word:** `pumpkin`
+
+1. **Watch a scam get caught.** Go to **Live**, pick **Grandparent scam**, press **Simulate a call**. Lines arrive about every 1.5 seconds. Watch the risk score climb, the red-flag chips quote the caller's own words, Ghostline ask for the family safe word, the callback check go out to a family member (who says "that is not me"), and then Grandma start stalling the scammer.
+2. **Read the fraud report.** Open **Calls**, find the call (labelled SIMULATED, scam type "grandparent scam") and press **Report**. It has the transcript, the flags and a copy-ready text block for the Canadian Anti-Fraud Centre. Nothing is ever submitted for you.
+3. **See a legitimate call stay calm.** Back on **Live**, pick **Legitimate doctor's office** and simulate it. It ends **LOW**, with no alert and no report.
+4. **Play the scammer yourself.** Press **Try a call** in the top bar. Pick the household, press **Call**, and say or type what a scammer would say. Type in the box (Enter sends), or press **Talk** in Chrome or Edge to speak. Claim to be a grandchild and Ghostline asks for the family word: the demo safe word is `pumpkin`. A callback card lets you answer as the family member (Press 1 = not me, Press 2 = it is me).
+
+**Demo mode vs the real thing.** The judging site runs with `DEMO_MODE=true`: a banner says "calls and texts are simulated in your browser", and alert SMS go to a Mock Inbox on the Try a call page instead of real phones. The production build runs on real Twilio phone lines: the voice webhooks are in [`app/api/voice/`](app/api/voice) (incoming, turn, callback, callback-result, hold-check, dial-complete, status), each validating `X-Twilio-Signature`. Both modes run the same conversation engine, scoring and alert code.
 
 ## How it works
 
-1. **Known contacts.** If the caller's number is a trusted contact of the household, the call is dialed straight through to the senior.
-2. **AI screening.** Every other call is answered with the opening line "You've reached the <family name> residence. This call is screened by Ghostline. Please say your name and why you're calling." The AI asks who is calling and why, and each turn is scored by a rules layer plus one Gemini call. The score is the higher of the two. Bands: LOW 0-39, MEDIUM 40-69, HIGH 70 and up. The AI can raise a score, never lower it.
-3. **Safe word challenge.** A caller who claims to be family is asked for the family safe word. The word is stored only as a bcrypt hash and is never repeated or hinted at. A correct word subtracts 40 from the score. A wrong or refused word adds 50 per failure.
-4. **Callback check.** Ghostline can phone a family member marked as a callback target and ask whether they are really the one calling (press 1 for yes, 2 for no). A denial forces HIGH. A confirmation lowers the score by 40. No answer changes nothing.
-5. **Time-waster persona.** On a HIGH call, if the household has the setting on, a slow, chatty grandmother keeps the caller talking for at most 3 minutes, then ends the call politely. With the setting off, a HIGH call is blocked with "I'm not able to connect this call."
-6. **Alert SMS and money-move checklist.** On MEDIUM or HIGH, every family member with alerts on gets one SMS (320 characters at most) with a dashboard link. If the caller mentioned a payment method, they also get a second SMS with four steps: call the contact first, send no more money, a step chosen by payment type, and keep receipts.
-7. **Fraud report.** After a HIGH call Ghostline builds a report at `/reports/[id]`, with a copy-ready text block for the Canadian Anti-Fraud Centre (CAFC) form. Nothing is ever submitted automatically; the family files it. Simulated calls never produce a fileable report.
-8. **Family dashboard.** Passcode-protected pages: **Live** (the call happening now, transcript, red-flag chips, risk meter, safe word and callback status, time-wasted timer), **Calls** (history) and call details. Live pages poll the server every 2 seconds. A Settings page is designed but deferred (see `.kiro/specs/dashboard-and-simulator`).
+Every call reaches Ghostline first.
 
-Every screened call announces that it is screened. Ghostline never accuses a caller of being a scammer.
+1. **Known contacts ring through.** If the caller's number is a trusted contact, the call is dialled straight to the senior. Nothing changes for them.
+2. **Unknown callers are screened.** Ghostline answers: "You've reached the [family] residence. This call is screened by Ghostline. Please say your name and why you're calling." Each turn is scored by a rules layer plus one Gemini call; the higher score wins and a score never goes down on its own. LOW is 0-39, MEDIUM 40-69, HIGH 70 and up. Ghostline never accuses anyone: it says "I'm not able to connect this call."
+3. **Safe word for family claims.** A caller who claims to be family ("Grandma, it's me") is asked for the family safe word. It is stored only as a bcrypt hash and is never repeated or hinted at. A cloned voice can copy a voice but not a secret. (Ghostline does not claim to detect deepfake voices.)
+4. **Callback check.** Ghostline phones a family member and asks: **Press 1 if you are safe and NOT calling. Press 2 if it really is you.** Press 1 = denied, which forces HIGH. Press 2 = confirmed, which lowers the score by 40. No answer changes nothing.
+5. **Time-waster persona.** On a HIGH call, a slow, chatty grandmother keeps the scammer talking for at most 180 seconds, changing her stalling tactic every turn (mishearing, lost glasses, the cat, the kettle, spelling their name, a long story, putting the phone down), then ends politely. With the setting off, a HIGH call is blocked.
+6. **Alert SMS, money-move checklist and fraud report.** On MEDIUM or HIGH each family member gets one SMS (320 characters at most, ASCII, dashboard link last) that says what kind of scam it looks like. If a payment method came up, a second SMS gives four steps to protect the money. After a HIGH call Ghostline builds a report at `/reports/[id]` for the family to file.
+
+## Detection results
+
+Measured by replaying calls through the real engine (`scripts/eval-detection.ts`, full report in [`docs/kiro-evidence/06-detection-eval.md`](docs/kiro-evidence/06-detection-eval.md)). Two modes: **rules only** (Gemini unavailable) and **with Gemini**.
+
+Fixtures: **30 core** calls (15 scams, 15 legitimate) + **40 eval** calls written without obvious keywords (25 scams over 10 types, 15 legitimate, 10 of them a hidden holdout) = **70 calls: 40 scams and 30 legitimate**. A further **10 calls modelled on 2026 police scam warnings** (6 scams, 4 legitimate) were run separately.
+
+| 70 calls | Scams reaching HIGH | Scams at least MEDIUM | Legitimate calls flagged |
+| --- | --- | --- | --- |
+| Rules only | **95% (38/40)** | 100% (40/40) | **0% (0/30)** |
+| With Gemini | **100% (40/40)** | 100% (40/40) | 3% (1/30), a MEDIUM, never HIGH |
+
+- **Before and after the tuning loop:** rules only went from 38% to 95% of scams at HIGH; Gemini went from 7% to 3% false alarms (before tuning it blocked a real grandchild as HIGH on turn 1 and flagged a real bank callback).
+- **News-based 10:** 6/6 scams HIGH and 0/4 false alarms, rules only and with Gemini, after a second tuning round.
+- **Known gaps:** two scams (`scam-tech-3`, `eval-scam-romance-1`) reach only MEDIUM on rules alone; Gemini scores both HIGH. A test keeps them at MEDIUM or above.
+- **Read the caveats.** One person wrote the calls and the rules, so a 100% holdout does not prove the rules generalise. The set is small and now saturated. Gemini is not fully deterministic (a repeat run can differ by a fixture). There is no blind set yet. The doc says all of this in more detail.
+- A rules-only version of this check runs in the test suite (`tests/detection-eval-fixtures.test.ts`), so a rule change that drops a scam below HIGH fails the build.
+
+## How we used Kiro
+
+Everything below is in this repo. The honest history, with commits and what went wrong, is in [`KIRO_LOG.md`](KIRO_LOG.md). The reports from Kiro sessions are saved, verbatim, in [`docs/kiro-evidence/`](docs/kiro-evidence/README.md).
+
+**Specs** ([`.kiro/specs/`](.kiro/specs), each with requirements, design and tasks; five also keep Kiro's `tasks.meta.json`). We vibe-coded first, then a Kiro review found five features had no spec and the safe word was not wired to any live route. We wrote the specs from the code and let them drive the fixes. Each task has a "Proof:" line naming the test that shows it works.
+
+| Spec | Covers |
+| --- | --- |
+| `data-model` | Supabase schema, households, contacts, calls, events, reports, the demo seed |
+| `call-handling` | Twilio voice webhooks, signature validation, call state machine, TwiML |
+| `conversation-and-scoring` | The screening conversation, rules plus Gemini scoring, score combination |
+| `safe-word-and-callback` | The safe word challenge and the callback to a family member |
+| `time-waster` | The grandmother persona, the 180 second cap, block when disabled |
+| `alerts-and-report` | Alert SMS, money-move checklist, fraud report and CAFC text |
+| `dashboard-and-simulator` | Live, Calls, the Simulate button, demo mode and the browser phone |
+
+**Steering docs** ([`.kiro/steering/`](.kiro/steering)) loaded into every session, so the rules held across hundreds of edits:
+
+| File | What it enforces |
+| --- | --- |
+| `product.md` | What Ghostline is and for whom. Never promise deepfake detection: the safe word is the defence. |
+| `tech.md` | The stack, Twilio signature validation on every webhook, Gemini with zod, state in the database not memory, replies within 10 seconds, all services through `lib/providers`. |
+| `structure.md` | Where files go, one function per file, no business logic in route files. |
+| `privacy.md` | Every call announces it is screened, safe word only as a bcrypt hash, no keys or full numbers in logs, reports never auto-submitted, demo data uses fake numbers. |
+| `voice-persona.md` | The fixed opening line, short kind sentences, never accuse a caller, never reveal the safe word, the persona and its 3 minute cap. |
+| `scam-rules.md` (loads with `lib/scoring/**`) | The red-flag table, weights and bands. A test checks it matches the code. |
+| `ui.md` (loads with `app/**/*.tsx`) | Dark theme, risk always shown with colour and a text label, 16px text. |
+
+`AGENTS.md` also tells the agent to read the Next.js 16 docs in `node_modules` before writing code, which is how we found and fixed a production build failure.
+
+**Agent hooks** ([`.kiro/hooks/`](.kiro/hooks)). Run by hand with the npm scripts shown.
+
+| Hook | Trigger | What it does |
+| --- | --- | --- |
+| `detection-eval-on-scoring-save` | save in `lib/scoring/` | Replays all 70 fixtures rules-only (`npm run check:detection`). Every scam must stay HIGH. Fails loudly and names the scam. |
+| `persona-tests-on-save` | save of the time-waster, persona tactics, persona prompt or reply guard | Runs the persona and reply-guard tests (`npm run check:persona`). |
+| `sms-safety-on-save` | save in alerts, alert-call, sms-text or scam-type | Runs the SMS tests: ASCII, at most 320 characters, link last and never cut (`npm run check:sms`). |
+| `secret-scan-before-commit` | before any shell command | If the command is `git commit` or `git push`, scans the staged changes and **blocks** it (exit 2) on a secret: `sb_secret_`, `AQ.`, `AIza`, JWT `eyJ...`, Twilio SIDs, `GEMINI_API_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `TWILIO_AUTH_TOKEN` values, or a `+1` number outside 555. Never prints the value (`npm run scan-secrets`). |
+| `secret-scan-on-save` | save of any file | Scans that file for the same things. A save cannot be blocked, so the commit hook is the one that stops a leak. |
+
+The first three are agent prompts that tell Kiro to run the check and report failure loudly. The two secret scans are commands. All of them call scripts in `scripts/hooks/` that the tests exercise (`tests/kiro-hooks-and-secret-scan.test.ts`). `npm run scan-secrets:tracked` and `npm run scan-secrets:history` check every tracked file and every commit.
+
+**Eval-driven iteration loop.** We measured before changing anything: 70 fixtures, rules-only and Gemini, with a hidden holdout. The first run found rules-only caught 38% of scams at HIGH and Gemini blocked a real grandchild on turn 1. We added rules and a scoring rubric, re-measured, and kept the holdout unseen while tuning. A later news-based round and a repeat-run check on one flaky false alarm are written up, including where the evidence is weak.
+
+**Audits.** Kiro sessions produced six saved reports: a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
 
 ## Tech stack
 
-- Next.js 16.4.6 (App Router), React 19, TypeScript, deployed on Vercel. API routes are the backend.
-- Twilio Programmable Voice (TwiML: `<Gather input="speech">`, `<Say>`, `<Dial>`), REST API for outbound calls and SMS. Every Twilio webhook validates `X-Twilio-Signature`.
-- Google Gemini `gemini-2.5-flash` through `@google/genai`, JSON output validated with zod.
-- Supabase Postgres. Server code uses the service role key. Conversation state lives in the database keyed by Twilio CallSid.
-- Tailwind CSS 4, shadcn-style components, dark theme.
+- Next.js 16.4.6 (App Router), React 19, TypeScript, on Vercel. API routes are the backend.
+- Twilio Programmable Voice (TwiML `<Gather input="speech">`, `<Say>`, `<Dial>`) and REST for outbound calls and SMS. Every `<Say>` uses one shared female voice (`Polly.Joanna-Neural`).
+- Google Gemini through `@google/genai`: `gemini-3.5-flash-lite` with one retry on `gemini-3.5-flash`, JSON output validated with zod.
+- Supabase Postgres. Conversation state lives in the database keyed by Twilio CallSid. Row level security is on for every table with no policies.
+- Tailwind CSS 4 and shadcn/ui components, dark theme.
 - Tests: vitest and fast-check (property-based tests).
-- All external services go through `lib/providers`, which has mocks for telephony and AI. Production refuses to start with a mock provider.
+- All external services go through `lib/providers`, which has mocks for telephony and AI. Production refuses to start with a mock AI provider.
 
 ## Run locally
 
-Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts are optional in test mode (see below).
+Requirements: Node.js 20 or newer, npm, a Supabase project (free tier is fine). Twilio and Gemini are optional for a local trial.
 
-1. Install dependencies:
-
+1. Install:
    ```bash
    npm install
    ```
-
-2. Create your env file and fill it in:
-
+2. Create your env file, then fill in the values:
    ```bash
    cp .env.example .env.local
    ```
+   `.env.local` is gitignored. Never commit it. The variables:
 
    | Variable | What it is |
    | --- | --- |
-   | `TWILIO_ACCOUNT_SID` | Twilio account SID. Not needed with `MOCK_TELEPHONY=true`, or in production with `DEMO_MODE=true`. |
-   | `TWILIO_AUTH_TOKEN` | Twilio auth token, used to send SMS and to validate webhook signatures. Keep it secret. |
-   | `TWILIO_PHONE_NUMBER` | The Twilio number that receives calls and sends SMS. |
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Your Supabase project URL and anon key. The anon key reads nothing (RLS, no policies). |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key. Server only. |
    | `GEMINI_API_KEY` | Google Gemini API key. Not needed with `AI_PROVIDER=mock`. |
-   | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL. |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key for the browser client. Row level security is on with no policies, so it reads nothing. |
-   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key. Server only. Never expose it. |
-   | `PUBLIC_BASE_URL` | Public URL of the app. It goes into Twilio redirects and the dashboard link in SMS. |
-   | `MOCK_TELEPHONY` | Commented out by default. `true` uses mock telephony (logs plus the `mock_messages` table) instead of Twilio. Dev only. |
-   | `AI_PROVIDER` | Commented out by default. `gemini` (default when unset), `ollama` or `mock`. `ollama` and `mock` are dev only. |
-   | `OLLAMA_URL`, `OLLAMA_MODEL` | Commented out by default. Ollama endpoint (`http://localhost:11434`) and model (`llama3.2`) when `AI_PROVIDER=ollama`. |
-   | `TIME_WASTER_SECONDS` | Maximum seconds the grandmother persona keeps a HIGH-risk caller. Default 180. Larger values are clamped to 180. Invalid or non-positive values fall back to 180. |
-   | `ENABLE_SIMULATOR` | `true` enables the "Simulate a call" button and `/api/simulate` (demo household only). Keep `false` in production unless you want the demo. |
-   | `ENABLE_DEV_TOOLS` | `true` enables `/dev/phone` and `/api/dev/phone/*` outside local development. Always off when `VERCEL_ENV=production` (use `DEMO_MODE` there). |
-   | `DEMO_MODE` | Commented out by default. `true` is for the public judging deployment. See "Demo mode" below. |
-   | `SIMULATOR_SAFE_WORD` | The safe word the simulator's scripted caller says. A demo value only, never a real family safe word. |
-   | `DASHBOARD_PASSCODE` | Passcode for the dashboard. Required: the dashboard stays closed if unset. |
+   | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` | Twilio credentials and number. Not needed with `MOCK_TELEPHONY=true`, or in production with `DEMO_MODE=true`. |
+   | `PUBLIC_BASE_URL` | Public URL of the app (used in Twilio redirects and the SMS dashboard link). |
+   | `DASHBOARD_PASSCODE` | Passcode for the dashboard. Required: the dashboard stays closed without it. |
+   | `ENABLE_SIMULATOR` | `true` enables the Simulate a call button. |
+   | `SIMULATOR_SAFE_WORD` | The safe word the simulator's scripted grandchild says. A demo value only. |
+   | `DEMO_MODE` | `true` for the judging deployment (see Demo mode). |
+   | `MOCK_TELEPHONY`, `AI_PROVIDER` | Local only. `MOCK_TELEPHONY=true` skips Twilio; `AI_PROVIDER=mock` or `ollama` skips Gemini. Production refuses both. |
+   | `ENABLE_DEV_TOOLS` | `true` enables the browser phone outside local development (never in production; use `DEMO_MODE`). |
+   | `TIME_WASTER_SECONDS` | Persona limit. Default and maximum 180. |
 
-   Production refuses to start with `MOCK_TELEPHONY=true`, `AI_PROVIDER=mock` or `ollama`, or an unknown `AI_PROVIDER`. These checks stay on in demo mode.
-
-   For a no-Twilio, no-Gemini test setup, set `MOCK_TELEPHONY=true` and `AI_PROVIDER=mock`.
-
-3. Apply the database migrations in order, in the Supabase SQL editor (or with the Supabase CLI):
-
+   A no-Twilio, no-Gemini trial: set `MOCK_TELEPHONY=true`, `AI_PROVIDER=mock`, `ENABLE_SIMULATOR=true`.
+3. In the Supabase **SQL editor**, run the migrations in order:
    ```
    supabase/migrations/0001_initial_schema.sql
    supabase/migrations/0002_mock_messages.sql
@@ -79,79 +143,47 @@ Requirements: Node.js and npm, a Supabase project. Twilio and Gemini accounts ar
    supabase/migrations/0007_twilio_number.sql
    supabase/migrations/0008_dev_phone_turns.sql
    ```
-
-4. Load the demo household with `supabase/seeds/demo.sql`. It creates household "Sun" (marked `is_demo`), two family members who get alerts, one trusted contact, and a bcrypt-hashed demo safe word. It is safe to run more than once. Values come from `set_config('app.seed_*', ...)` lines placed before it in the same script (listed at the top of the file); unset or empty values fall back to fake 555 placeholders. `twilio_number` is the Ghostline number callers dial (it finds the household) and `senior_phone` is the real phone a call is put through to. Use only teammates' verified numbers.
-
+4. Load the demo household by running `supabase/seeds/demo.sql` (household "Sun", two family members who get alerts, one trusted contact, a bcrypt-hashed demo safe word). It is safe to run twice. Unset values fall back to fake 555 numbers; use only teammates' verified numbers if you set real ones.
 5. Start the app:
-
    ```bash
    npm run dev
    ```
+   Open http://localhost:3000, enter your `DASHBOARD_PASSCODE`, and use **Live** to simulate a call, or **/dev/phone** to play the caller.
+6. To take real calls, point your Twilio number's voice webhook at `POST <PUBLIC_BASE_URL>/api/voice/incoming` and its status callback at `<PUBLIC_BASE_URL>/api/voice/status`.
 
-6. Open the pages:
-   - `/dev/phone`: a browser phone that runs the real conversation engine with no Twilio call. Type or speak as the caller. A Mock Inbox panel shows the SMS and callback rows (numbers show the last four digits only). Available in local development, when `ENABLE_DEV_TOOLS=true`, or when `DEMO_MODE=true`, and always behind the dashboard passcode cookie. See `DEV-PHONE.md`.
-   - `/live`: the family dashboard. Enter `DASHBOARD_PASSCODE` on the unlock page first. `/calls` lists past calls.
+Check it works:
+```bash
+npm test               # vitest
+npx tsc --noEmit       # type check
+npm run build          # production build
+```
+Last run (2026-12-02): 86 test files, 1,525 tests passing plus 2 expected failures (documented known gaps, run with `it.fails`) and 1 skipped. Type check: 0 errors. `npm run build` succeeds.
 
-To take real calls, point your Twilio number's voice webhook at `POST <PUBLIC_BASE_URL>/api/voice/incoming` and its status callback at `<PUBLIC_BASE_URL>/api/voice/status`.
-
-## Demo mode
-`DEMO_MODE=true` turns a production deployment into a safe public demo for judges:
-- Telephony is simulated. `MockTelephony` is used, so no real calls or SMS go out; alert SMS and callback rows are written to `mock_messages` and show in the Mock Inbox on `/dev/phone`.
-- `/dev/phone` and `/api/dev/phone/*` are enabled, but only for visitors who have entered `DASHBOARD_PASSCODE` (the dashboard cookie). Without it they redirect to `/unlock` or answer 401. This passcode check applies in every mode, not only demo. The senior's number is masked on `/dev/phone`.
-- Every page shows the banner "Demo mode: calls and texts are simulated in your browser." The dashboard nav gets a **Try a call** link to `/dev/phone`.
-- `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after that) to protect the Gemini free quota. The session is a random httpOnly cookie, and the counts live in the `dev_phone_turns` table (migration `0008`). The simulator keeps its own limits (one run per 30 seconds, 50 per day).
-- The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires `DASHBOARD_PASSCODE`, `PUBLIC_BASE_URL`, `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Only the `TWILIO_*` variables become optional. Real Twilio webhooks stay closed without `TWILIO_AUTH_TOKEN`.
-- Set `DEMO_MODE` in the Vercel project settings and redeploy. Only the exact value `true` enables it.
-## Clean-up and stale calls
-- **Abandoned calls close themselves.** A call with no activity for 10 minutes (a closed dev phone tab, an unfinished simulation) is finalized as outcome `abandoned`, ended at its last activity. There is no cron: the sweep runs when `/calls`, `/api/calls`, `/api/live` or a call finish is handled, at most once every 30 seconds per server instance. "Scammer time wasted" never exceeds the real call length or `TIME_WASTER_SECONDS` plus 30 seconds.
-- **Reset the demo data.** `npm run reset-demo` deletes the demo household's calls, turns (call events), fraud reports, alert rows and Mock Inbox messages, and every `dev_phone_turns` row (that table has no household column). It keeps the household, family members and contacts. It reads `.env.local`, shows which Supabase project it will empty with the counts, and only continues if you type `reset <project ref>`. Run it before a judging session or after testing.
-## For judges
-
-Fill in the placeholders below before submitting.
-
-- **Demo phone number:** <TO FILL>
-- **Dashboard URL:** <TO FILL>
-- **Dashboard passcode:** <TO FILL>
-- **Demo safe word:** <TO FILL>
-
-**Simulate button (no phone needed).**
-
-1. Open the dashboard URL, enter the passcode, and go to **Live**.
-2. Click **Simulate a call** and choose a scenario: Grandparent scam, CRA tax scam, Bank and tech support scam, Legitimate doctor's office, or Real grandchild with the safe word.
-3. Watch the caller lines arrive about every 1.5 seconds with Ghostline's replies. The page shows a **SIMULATED** badge, red-flag chips with the caller's quoted words, the risk meter (with a text label, not colour only), and safe word and callback status.
-4. Family alert SMS for simulated calls start with `SIMULATED:`. With mock telephony they appear in the Mock Inbox on `/dev/phone`.
-5. Open **Calls** to see the call with a SIMULATED badge. Scam calls that reach HIGH get a **Report** link.
-
-The simulator needs `ENABLE_SIMULATOR=true`, the seeded demo household, and is limited to one run per household every 30 seconds and 50 per 24 hours. Expected outcomes (asserted in `tests/simulate.test.ts` and `tests/simulate-e2e.test.ts`, with the mock AI):
-
-| Scenario | Result |
-| --- | --- |
-| Grandparent scam | Ends HIGH. One `SIMULATED: GHOSTLINE HIGH` SMS per family member, once. A checklist SMS (`GHOSTLINE STEPS`) per family member. One fraud report stored. |
-| CRA tax scam | Ends HIGH. |
-| Bank and tech support scam | Ends HIGH. |
-| Legitimate doctor's office | Ends LOW. No alert SMS, no alert event, no report. |
-| Real grandchild with the safe word | Ends LOW and the call state is verified. The safe word is never stored in any event. |
-
-## Testing
+### Reset the demo data
 
 ```bash
-npm test               # vitest run
-npm run test:watch     # watch mode
-npm run test:coverage  # with coverage
-npx tsc --noEmit       # type check
+npm run reset-demo
 ```
+Deletes the demo household's calls, turns (call events), fraud reports, alert rows and Mock Inbox messages, and every `dev_phone_turns` row (that table has no household column). It keeps the household, family members and contacts. It reads `.env.local`, shows which Supabase project it will empty and the counts, and only continues if you type `reset <project ref>`. Run it before a judging session.
 
-Last run (2026-11-26): 46 test files, 661 tests passing plus 6 expected failures (documented known gaps in the scam fixtures, run with `it.fails`), 667 in total. Type check: 0 errors. `npm run build` succeeds.
+## Demo mode
 
-The tests cover scoring (including property-based tests with fast-check), the 30 scam and legitimate call fixtures in `tests/fixtures/`, the voice webhooks, the safe word and callback flow, the time-waster limit, alerts and report text, privacy of logs, and the dashboard passcode.
+`DEMO_MODE=true` makes a production deployment a safe public demo:
+- Telephony is simulated (`MockTelephony`): no real calls or SMS. Alert SMS and callback rows go to `mock_messages` and show in the Mock Inbox.
+- `/dev/phone` and `/api/dev/phone/*` are enabled, but only for visitors holding the dashboard passcode cookie (this check applies in every mode). The senior's number is masked.
+- Every page shows the demo banner; the nav has a **Try a call** link.
+- `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after), to protect the Gemini free quota. The simulator allows one run per 30 seconds and 50 a day.
+- The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires the passcode, Supabase and Gemini settings. Only the `TWILIO_*` variables become optional.
+
+Abandoned calls close themselves: a call with no activity for 10 minutes becomes outcome `abandoned` (there is no cron; the sweep runs when `/calls`, `/api/live` or a call finish is handled). "Scammer time wasted" never exceeds the real call length or `TIME_WASTER_SECONDS` + 30 seconds.
 
 ## Project documents
 
-- `.kiro/specs/`: seven specs (requirements, design, tasks).
-- `.kiro/steering/`: steering docs.
-- `KIRO_LOG.md`: how we used Kiro.
-- `DEV-PHONE.md`: the browser phone.
+- [`KIRO_LOG.md`](KIRO_LOG.md): how we used Kiro, with commits, decisions and the bugs it found.
+- [`docs/kiro-evidence/`](docs/kiro-evidence/README.md): the saved Kiro reports and the detection eval.
+- [`.kiro/specs/`](.kiro/specs), [`.kiro/steering/`](.kiro/steering), [`.kiro/hooks/`](.kiro/hooks).
+- [`DEV-PHONE.md`](DEV-PHONE.md): the browser phone.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [`LICENSE`](LICENSE).

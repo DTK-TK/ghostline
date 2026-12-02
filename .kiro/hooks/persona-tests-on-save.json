@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Persona and reply-guard tests on save",
+      "trigger": "PostFileSave",
+      "description": "When the time-waster, its stalling tactics, the persona prompt or the reply guard is saved, run the persona and reply-guard tests.",
+      "matcher": "lib[\\\\/](time-waster|persona-tactics|providers[\\\\/]ai|scoring[\\\\/]reply-guard)",
+      "action": {
+        "type": "agent",
+        "prompt": "A time-waster, persona-tactics, persona prompt (lib/providers/ai.ts) or reply-guard file was just saved. Run `npm run check:persona` now. It covers: scripted lines under 20 words and at most 2 sentences, the stalling tactic changing every turn with no opening words repeated in 3 turns, the AI prompt, the 180 second cap, and the reply guard that stops household information, accusations and the safe word being said. If anything fails, say so loudly at the top of your reply, name the failing tests, and fix the code. Never loosen a test to make it pass, and never let the persona accuse a caller, reveal the safe word or give out household information. If it passes, report one line with the test count."
+      }
+    }
+  ]
+}

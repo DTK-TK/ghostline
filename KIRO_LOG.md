@@ -1,6 +1,6 @@
 # How we used Kiro
 
-Evidence for Kiroween 2026, Resurrection category. Everything below comes from the git history, `.kiro/`, `tests/`, `docs/` and the saved Kiro chat reports in `docs/kiro-evidence/`. The one item the repo cannot confirm is marked <TO CONFIRM>.
+Evidence for Kiroween 2026, Resurrection category. Everything below comes from the git history, `.kiro/`, `tests/`, `docs/` and the saved Kiro chat reports in `docs/kiro-evidence/`. Last updated 2026-12-02 (see "Wrap-up" at the end).
 
 ## Timeline (git log, all 2026-11-26, times -0500)
 
@@ -69,7 +69,7 @@ Seven files in `.kiro/steering/`. Five are always included, two load only when m
 | File | Inclusion | What it controlled |
 | --- | --- | --- |
 | `product.md` | always | What Ghostline is, who the users are, the hackathon category, and the rule never to promise deepfake detection (the safe word is the defence). |
-| `tech.md` | always | The stack, Twilio signature validation on every webhook, Gemini `gemini-2.5-flash` with zod, state in the database keyed by CallSid, the 10-second webhook limit, and (added in a431342) "All external services go through lib/providers". It said Next.js 15 until we corrected it to Next.js 16 (installed: 16.4.6). |
+| `tech.md` | always | The stack, Twilio signature validation on every webhook, Gemini with zod (the model was later changed to `gemini-3.5-flash-lite`, see "Gemini model retired silently"), state in the database keyed by CallSid, the 10-second webhook limit, and (added in a431342) "All external services go through lib/providers". It said Next.js 15 until we corrected it to Next.js 16 (installed: 16.4.6). |
 | `structure.md` | always | File layout: webhooks under `app/api/voice/*`, "No business logic inside route files", one function per file, tests and fixtures in `tests/`. |
 | `privacy.md` | always | Every screened call announces itself, safe word stored only as a bcrypt hash, no keys, tokens or full phone numbers in logs, fraud reports never auto-submitted, demo data uses fake names and teammates' verified numbers. Tests: `log-privacy.test.ts`, `safe-word.test.ts`. |
 | `voice-persona.md` | always | The fixed opening line, short sentences (max 2 per turn, under 25 words), never accuse a caller, never reveal the safe word, the time-waster persona and its 3-minute cap. Tests: `reply-guard.test.ts`, `time-waster-*.test.ts`. |
@@ -79,12 +79,18 @@ Seven files in `.kiro/steering/`. Five are always included, two load only when m
 The workspace also has an `AGENTS.md` block that tells the agent to read `node_modules/next/dist/docs/` before writing Next.js code. It was used when fixing the build (see Audit).
 
 ## Agent hooks
-
-None. There is no `.kiro/hooks` directory in the repo.
-
+Added in the wrap-up (2026-12-02). Before that the repo had none, although the commit message of 63b9402 said "hooks". Five files in `.kiro/hooks/`, documented in the README:
+| Hook file | Trigger | Action |
+| --- | --- | --- |
+| `detection-eval-on-scoring-save` | save in `lib/scoring/` | Agent prompt: run `npm run check:detection` (all 70 fixtures, rules only), fail loudly, name the scam that dropped below HIGH. |
+| `persona-tests-on-save` | save of the time-waster, persona tactics, persona prompt or reply guard | Agent prompt: run `npm run check:persona`. |
+| `sms-safety-on-save` | save in alerts, alert-call, sms-text, scam-type | Agent prompt: run `npm run check:sms` (ASCII, at most 320 characters, link last). |
+| `secret-scan-before-commit` | before any shell command | Command: `scripts/hooks/secret-scan.mjs --hook`. For `git commit` or `git push` it scans the staged changes and exits 2 (block) on a secret. |
+| `secret-scan-on-save` | save of any file | Command: the same scanner on that file. |
+Limits, stated plainly: a save cannot be blocked (only `PreToolUse` can), so the on-save hooks report and the commit hook is the one that stops a leak. The three check hooks are agent prompts, so they only run when Kiro is active, not for a plain `git commit` in a terminal. The hooks load at the start of a Kiro session; I could not trigger them from inside the session that wrote them. What is verified: the scripts the hooks call run and are tested (`tests/kiro-hooks-and-secret-scan.test.ts`, including a real temporary git repo where a staged fake key makes the hook exit 2 without printing it), the matchers match the paths they should and no others, and a negative run worked: with `credential_request` weakened to 5 points, `npm run check:detection` failed and named six scams (for example `scam-bank-2` and `eval-scam-warranty-1`); the file was restored from git afterwards.
 ## MCP
 
-None configured in the workspace: there is no `.kiro/settings/mcp.json` in the repo. User-level MCP configuration is outside the repo. <TO CONFIRM>
+None. There is no `.kiro/settings/mcp.json` in the repo, and none at user level either (`~/.kiro/settings/mcp.json` does not exist; checked 2026-12-02).
 
 ## Property-based testing
 
@@ -154,3 +160,35 @@ Manual checks, from `docs/`: `docs/manual-check-safe-word.md` is marked "NOT DON
 
 ## Detection eval loop
 - 2026-12-01: detection was weak on naturally worded scams (an "extended warranty" caller who claimed to be with the CIA scored only MEDIUM 65 in an earlier dev-phone test). Built a measured loop: 40 new multi-turn fixtures in `tests/fixtures/eval/` (25 scams over 10 types, 15 legitimate calls including a real bank callback and a real relative who knows the safe word; 10 marked holdout and hidden during tuning) and `scripts/eval-detection.ts`, which replays all 70 fixtures through the real engine, rules-only and with Gemini, against an in-memory database. Before: rules-only 43% of scams >= MEDIUM, 38% HIGH; Gemini 98% HIGH but 7% false alarms (a real grandchild blocked as HIGH on turn 1, a real bank callback MEDIUM). Added six rule flags (card/PIN/SIN/code requests, legal threats, fees, agency names, prizes, account threats) and a scoring rubric with worked examples in the Gemini prompt. After: rules-only 100% >= MEDIUM, 95% HIGH, 0% false alarms; Gemini 100% HIGH, 0% false alarms; holdout 100% in both. The holdout is weak evidence because the same person wrote the calls and the rules. Full table: `docs/kiro-evidence/06-detection-eval.md`. Regression guard: `tests/detection-eval-fixtures.test.ts`.
+## Audit fix batches (2026-11-30 to 2026-12-01)
+Fixes for the full software audit (`docs/kiro-evidence/05-full-software-audit.md`): ba74811 batch 1 (a separate `twilio_number` so the dialled number is not the senior's phone, timestamps, seed, URL, retries), d417724 batch 2 (live page, callback demo, identity, simulator, status), 5b60b36 batch 3 (webhook timing, alert retry, Gemini output, startup guard), 1daa2bd and 5eb9b98 (Gemini model fallback, flash-lite primary, history cap, persona guard for household information). Tests named `audit-NN-*.test.ts` map to the issue numbers.
+
+## Demo mode (8abfadf, 2026-12-01)
+The judging site must not place real calls or texts, but the browser phone must work there.
+- `DEMO_MODE=true` uses `MockTelephony` in production and relaxes only the `TWILIO_*` requirements in the startup guard. `AI_PROVIDER=mock|ollama` and `MOCK_TELEPHONY=true` are still refused; the passcode, Supabase and Gemini settings are still required. `PUBLIC_BASE_URL` stays required because the alert SMS link uses it.
+- Audit item #22: `proxy.ts` no longer excludes `/dev` and `/api/dev`; the routes also check the passcode cookie themselves, so a matcher mistake cannot open them. The senior's number is masked on the page.
+- Per-session limit of 30 browser-phone turns per 10 minutes protects the Gemini free quota. It lives in a table (`dev_phone_turns`, migration 0008) because serverless functions do not share memory, and it fails closed if the database is down.
+- Banner on every page and a "Try a call" nav link. Four new test files; seven older tests that called the dev routes now send the passcode cookie.
+Known limit: a visitor who clears cookies gets a fresh 30 turns. Fine for friendly judges; a hard cap would need a global counter.
+
+## Talk-button fallback (8e6f17e, 2026-12-02)
+The Talk button did nothing in Opera, Brave, Firefox and some Safari builds, because speech recognition is missing or never answers. Fix: a text box and Send are always there (Enter sends, same `/api/dev/phone/turn`); feature detection hides Talk with a "type instead" message; recognition errors, an empty end and an 8 second timeout reset the listening state with a short message; the transcript shows live while listening. Decision: Talk became tap-to-start, tap-to-stop, because hold-to-talk fired both the touch and the mouse event on phones and could start recognition twice. The project has no DOM test library, so the logic is in a framework-free module tested with a fake recognizer, and the input row is tested as rendered HTML. Clicking the real buttons is not tested.
+
+## Judge-test fixes (e1f5d99, 2026-12-02)
+A judge on the live site found six bugs. What the cause turned out to be:
+1. **Doctor scenario ended empty.** An unknown caller is only finished after three caller turns, and the scenario had two lines, so it never completed on its own and the simulator forced it closed with outcome `unknown`. Separately, once a simulation ended, `/live` asked for the "active call" and was handed an older call that was never closed (an abandoned dev-phone session): no transcript, no score, "Screening the caller". Fixed with a third line, outcome `ended`, and a rule that an older call never replaces the one just watched. **Not reproduced:** the missing `/calls` row. In the database the app was pointed at, the doctor calls were stored and listed.
+2. **Stale calls and 1518:33.** Nothing ever closed an abandoned call, so its time-wasted clock counted up for ever. Added a sweep (10 minutes quiet becomes `abandoned`, ended at its last activity), capped time wasted at the call length and `TIME_WASTER_SECONDS` + 30 s, and `npm run reset-demo`. A boundary test caught an off-by-one in my own first version (strict `<` in the query against `>=` in the check).
+3. **Claimed identity "Still Waiting".** "I am still waiting" matched the name lead-in "I am" and "still" was not on the not-a-name list. Identity now comes only from explicit claims; rows already saved with a bad value are hidden at display. Three older tests had encoded the old behaviour (an AI-guessed name was always stored) and were changed on purpose.
+4. **Report said "Safe word: not asked".** The report only read the attempt events; `/live` also reads the challenge line. Both now call the same function. Older stored reports are corrected when opened.
+5. **Report said SYSTEM.** One shared label function now gives GHOSTLINE everywhere.
+6. **Persona repeated "Did you say X? Marmalade...".** The prompt asked for a mishearing, the glasses and the cat every turn. The engine now owns the variety: it picks a different tactic each turn, tells the AI which, and replaces any reply that repeats a tactic, opening words or an exact line.
+
+## Female voice (dc2efa0, 2026-12-02)
+`/dev/phone` spoke with the OS default voice, a man on many Windows machines. A tested module picks a female English voice in a fixed order, waits for the browser to load voices (with a 1 second fallback) and caches the choice, at rate 0.9 and pitch 1.1. On the real phone line every `<Say>` now uses one constant (`Polly.Joanna-Neural`). The browser voice and the Twilio voice are different voices, and Joanna sounds young; Twilio has no "older" setting. Not listened to on a real call.
+
+## Wrap-up (2026-12-02)
+- **Scam type label.** A grandparent call (emergency story plus a family claim) was labelled "upfront fee scam". Two causes: my own new `grandchild` identity label did not match the old `grandson|daughter|...` pattern, and that pattern had no word boundaries (it would have matched "Jason"). The label logic existed twice (the report, and an unused copy in `alerts.ts`); it is now one function, `lib/scam-type.ts`, used by the report, the Calls list (new "Scam type" column) and the alert SMS ("Looks like a grandparent scam."). A test runs the real grandparent scenario lines through it.
+- **README.** Rewritten for judges. It had said the callback was "press 1 for yes, 2 for no", which is backwards: the code and the spoken prompt say Press 1 = not me (denied), Press 2 = it is me (confirmed). `DEV-PHONE.md` had the same mistake and is fixed too.
+- **Evidence.** `docs/kiro-evidence/README.md` indexes the six reports.
+- **Hooks.** Five hooks added (see Agent hooks).
+- **Secret check.** The working tree and all 35 commits on every branch were scanned for `sb_secret_`, `AQ.`, `AIza`, JWTs, Twilio SIDs, key assignments with values and real-looking `+1` numbers: nothing found. The only key-like assignments are nine test stubs of 8 to 21 characters. `.env.local` was never tracked and is ignored. The scanner is committed (`scripts/hooks/secret-scan.mjs`) and tested.

@@ -9,7 +9,13 @@
     "reset-demo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file=.env.local scripts/reset-demo-data.ts",
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "check:detection": "node scripts/hooks/run-checks.mjs detection",
+    "check:persona": "node scripts/hooks/run-checks.mjs persona",
+    "check:sms": "node scripts/hooks/run-checks.mjs sms",
+    "scan-secrets": "node scripts/hooks/secret-scan.mjs --staged",
+    "scan-secrets:tracked": "node scripts/hooks/secret-scan.mjs --tracked",
+    "scan-secrets:history": "node scripts/hooks/secret-scan.mjs --history"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

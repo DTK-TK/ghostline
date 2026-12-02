@@ -22,8 +22,8 @@ A browser-based phone simulator that calls the same code paths as real Twilio we
 
 ✅ **Callback simulation**  
    When the conversation engine detects `claims_family = true` and starts a callback, a card appears with three buttons:
-   - ✅ **It's me (press 1)** — family member confirms
-   - 🚫 **Not me (press 2)** — family member denies (+100 risk, call blocked)
+   - ✅ **Press 2: it's really me** — family member confirms
+   - 🚫 **Press 1: not me, I'm safe** — family member denies (+100 risk, call blocked)
    - 📵 **No answer** — no callback result
 
 ✅ **Mock Inbox panel (right side)**  
@@ -168,7 +168,7 @@ Returns all rows from `mock_messages`, newest first. Optional `since` param for 
    - Press **Call**
    - Type or speak a scam script (e.g., "Hi, it's your grandson, I need bail money")
    - Watch the risk score climb, flags appear, and SMS alerts land in the Mock Inbox
-   - If the caller claims to be family, a callback card appears — press **Press 2 (not me)** to deny and trigger the +100 penalty
+   - If the caller claims to be family, a callback card appears — press **Press 1: not me, I'm safe** to deny and trigger the +100 penalty
 
 ---
 
@@ -204,9 +204,9 @@ app/api/dev/phone/
 - [x] Page returns 404 when `VERCEL_ENV=production` or on preview without `ENABLE_DEV_TOOLS=true`
 - [x] Call start creates a `calls` row with a `DEV_` CallSid
 - [x] Typed input → turn → reply → chat bubble + spoken aloud
-- [x] Hold Talk button → SpeechRecognition → transcript → turn
+- [x] Tap Talk button → SpeechRecognition → transcript → turn
 - [x] Callback card appears when `claims_family = true`
-- [x] Press 2 (denied) → +100 penalty → `scam_blocked`
+- [x] Press 1 (denied) → +100 penalty → `scam_blocked`
 - [x] Mock Inbox polls every 3 s and shows SMS alerts
 - [x] Debug panel shows state/score/flags with colour + text label
 - [x] All routes pass TypeScript strict mode

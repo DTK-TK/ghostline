@@ -25,6 +25,7 @@ import {
 import type { CallRow, CallEventRow, FraudReportRow } from "@/lib/db";
 import { z } from "zod";
 import { safeClaimedIdentity } from "@/lib/claimed-identity";
+import { scamTypeFor } from "@/lib/scam-type";
 import { deriveSafeWord } from "@/lib/live-status";
 import { safeWordLabel, speakerLabel } from "@/lib/live-format";
 
@@ -40,7 +41,7 @@ export const FraudReportDataSchema = z.object({
   /** Claimed name or organisation, or null. */
   claimed_identity: z.string().nullable(),
   /**
-   * Best-guess scam category derived from red flags.
+   * Best-guess scam category (lib/scam-type.ts, shared with /calls and the alert SMS).
    * e.g. "grandparent scam", "CRA impersonation", "tech support", "bank fraud"
    */
   scam_type: z.string(),
@@ -123,25 +124,6 @@ function extractCallbackResult(
   return "no_answer";
 }
 
-function guessScamType(call: CallRow, flags: string[]): string {
-  const identity = (safeClaimedIdentity(call.claimed_identity) ?? "").toLowerCase();
-  if (flags.includes("emergency_story") && identity.match(/grandson|granddaughter|son|daughter|family/)) {
-    return "grandparent scam";
-  }
-  if (identity.match(/cra|irs|revenue|tax agency/)) return "CRA / IRS impersonation";
-  if (identity.match(/police|rcmp|sheriff|court|marshal|officer/)) return "law enforcement impersonation";
-  if (identity.match(/microsoft|apple|google|tech support|helpdesk/)) return "tech support scam";
-  if (identity.match(/bank|visa|mastercard|credit union/)) return "bank / card fraud";
-  if (flags.includes("government_agency") || flags.includes("legal_threat")) return "government / police impersonation";
-  if (flags.includes("credential_request")) return "card, PIN or code request";
-  if (flags.includes("too_good_offer")) return "prize or investment scam";
-  if (flags.includes("remote_access")) return "remote access scam";
-  if (flags.includes("upfront_fee")) return "upfront fee scam";
-  if (flags.includes("payment_method")) return "payment / gift card scam";
-  if (flags.includes("emergency_story")) return "emergency story scam";
-  return "suspicious call";
-}
-
 // ---------------------------------------------------------------------------
 // Main builder
 // ---------------------------------------------------------------------------
@@ -179,7 +161,7 @@ export async function buildAndStoreReport(
     date_time:        call.started_at,
     caller_number:    call.from_number,
     claimed_identity: safeClaimedIdentity(call.claimed_identity),
-    scam_type:        guessScamType(call, flagIds),
+    scam_type:        scamTypeFor(call, events, safeClaimedIdentity(call.claimed_identity)),
     amount:           call.requested_amount,
     payment_method:   call.payment_method,
     red_flags:        redFlags,

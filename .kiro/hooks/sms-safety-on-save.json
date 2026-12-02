@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "SMS safety tests on alerts save",
+      "trigger": "PostFileSave",
+      "description": "When alert or SMS text code is saved, run the SMS safety tests: ASCII only, at most 320 characters, the dashboard link last and never cut.",
+      "matcher": "lib[\\\\/](alerts|alert-call|sms-text|scam-type)",
+      "action": {
+        "type": "agent",
+        "prompt": "An alerts, alert-call, sms-text or scam-type file was just saved. Run `npm run check:sms` now. It checks that every family alert SMS is ASCII only, at most 320 characters, keeps the dashboard link at the end and never cuts it, and never contains raw caller URLs or domains. If anything fails, say so loudly at the top of your reply, name the failing tests and fix the code. Never loosen a test to make it pass. If it passes, report one line with the test count."
+      }
+    }
+  ]
+}

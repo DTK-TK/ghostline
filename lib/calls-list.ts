@@ -11,6 +11,7 @@ import {
   getCallsPage,
   getFraudReportIds,
   getServedHouseholdId,
+  getScamEvidenceByCall,
   getStateChangeEventsByCall,
   type CallEventRow,
   type CallRow,
@@ -18,6 +19,7 @@ import {
 import { timeWastedSummary, type TimeWastedSummary } from "@/lib/time-waster";
 import { maskNumber } from "@/lib/live-public";
 import { safeClaimedIdentity } from "@/lib/claimed-identity";
+import { scamTypeFor } from "@/lib/scam-type";
 import type { LiveLevel } from "@/lib/live-status";
 
 export const PAGE_SIZE = 25;
@@ -46,6 +48,8 @@ export interface CallListRow {
   reportId: string | null;
   /** null when the call never entered time_wasted. */
   timeWasted: TimeWastedSummary | null;
+  /** The kind of scam (lib/scam-type.ts, same label as the report and the alert SMS). Null for a LOW or unscored call. */
+  scamType: string | null;
 }
 
 export interface CallsPageData {
@@ -77,6 +81,10 @@ export function toCallListRow(
     outcome: call.outcome,
     simulated: call.is_simulated,
     reportId,
+    scamType:
+      levelOf(call) === "medium" || levelOf(call) === "high"
+        ? scamTypeFor(call, events, safeClaimedIdentity(call.claimed_identity))
+        : null,
   };
 }
 
@@ -104,9 +112,13 @@ export async function loadCallsPage(before?: string | null): Promise<CallsPageDa
   if (!householdId) return { rows: [], nextCursor: null };
   const calls = await getCallsPage(householdId, PAGE_SIZE + 1, before ?? undefined);
   const ids = calls.slice(0, PAGE_SIZE).map((c) => c.id);
-  const [reports, events] = await Promise.all([
+  const [reports, stateEvents, evidence] = await Promise.all([
     getFraudReportIds(ids),
     getStateChangeEventsByCall(ids),
+    getScamEvidenceByCall(ids),
   ]);
+  // The time-wasted clock reads the state changes; the scam type reads the rest.
+  const events: Record<string, CallEventRow[]> = {};
+  for (const id of ids) events[id] = [...(stateEvents[id] ?? []), ...(evidence[id] ?? [])];
   return buildPage(calls, reports, PAGE_SIZE, events, new Date());
 }

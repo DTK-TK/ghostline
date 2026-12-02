@@ -70,6 +70,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
             <TableHead className="text-base">Caller</TableHead>
             <TableHead className="text-base">Claimed identity</TableHead>
             <TableHead className="text-base">Risk</TableHead>
+            <TableHead className="text-base">Scam type</TableHead>
             <TableHead className="text-base">Score</TableHead>
             <TableHead className="text-base">Outcome</TableHead>
             <TableHead className="text-base">Scammer time wasted</TableHead>
@@ -91,6 +92,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
                     <span className="text-muted-foreground">Not scored</span>
                   )}
                 </TableCell>
+                <TableCell>{r.scamType ?? "-"}</TableCell>
                 <TableCell>{r.score ?? "-"}</TableCell>
                 <TableCell>
                   <span className="flex items-center gap-2">

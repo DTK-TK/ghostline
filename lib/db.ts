@@ -698,6 +698,28 @@ export async function getStateChangeEventsByCall(
   return out;
 }
 
+/**
+ * One query: the events that decide a call's scam type (red flags, what was
+ * said, the callback and safe word steps), grouped by call, oldest first.
+ */
+export async function getScamEvidenceByCall(
+  callIds: string[],
+): Promise<Record<string, CallEventRow[]>> {
+  if (callIds.length === 0) return {};
+  const { data, error } = await adminDb()
+    .from("call_events")
+    .select("*")
+    .in("call_id", callIds)
+    .in("type", ["red_flag", "transcript", "callback_started", "safe_word_attempt"])
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  const out: Record<string, CallEventRow[]> = {};
+  for (const row of data ?? []) {
+    const e = CallEventSchema.parse(row);
+    (out[e.call_id] ??= []).push(e);
+  }
+  return out;
+}
 // ---------------------------------------------------------------------------
 // fraud_reports helpers
 // ---------------------------------------------------------------------------
