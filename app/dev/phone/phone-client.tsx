@@ -32,60 +32,10 @@ import { CALLBACK_BUTTONS } from "@/lib/dev-phone-buttons";
 import type { CallbackButton } from "@/lib/dev-phone-buttons";
 import { displaySeconds, formatMmSs } from "@/lib/time-waster";
 import type { TimeWastedView } from "@/lib/time-waster";
-
-// ---------------------------------------------------------------------------
-// Web Speech API — full inline declarations.
-// The TS "dom" lib covers SpeechSynthesis but not SpeechRecognition on older
-// targets. We define exactly what we use to avoid runtime surprises.
-// ---------------------------------------------------------------------------
-
-interface SpeechRecognitionResult {
-  readonly 0: SpeechRecognitionAlternative;
-  readonly length: number;
-  readonly isFinal: boolean;
-  item(index: number): SpeechRecognitionAlternative;
-}
-
-interface SpeechRecognitionAlternative {
-  readonly transcript: string;
-  readonly confidence: number;
-}
-
-interface SpeechRecognitionResultList {
-  readonly length: number;
-  readonly 0: SpeechRecognitionResult;
-  item(index: number): SpeechRecognitionResult;
-  [index: number]: SpeechRecognitionResult;
-}
-
-interface SpeechRecognitionEvent extends Event {
-  readonly results: SpeechRecognitionResultList;
-  readonly resultIndex: number;
-}
-
-interface SpeechRecognitionInstance extends EventTarget {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((ev: SpeechRecognitionEvent) => void) | null;
-  onerror: ((ev: Event) => void) | null;
-  onend: ((ev: Event) => void) | null;
-}
-
-interface SpeechRecognitionConstructor {
-  new (): SpeechRecognitionInstance;
-}
-
-declare global {
-  interface Window {
-    SpeechRecognition: SpeechRecognitionConstructor | undefined;
-    webkitSpeechRecognition: SpeechRecognitionConstructor | undefined;
-  }
-}
+import { InputBar } from "./input-bar";
+import { postTurn } from "@/lib/dev-phone/post-turn";
+import { getRecognitionCtor, startVoiceInput } from "@/lib/dev-phone/voice-input";
+import type { VoiceHandle } from "@/lib/dev-phone/voice-input";
 
 // ---------------------------------------------------------------------------
 // Local types
@@ -183,6 +133,10 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   // ── Input ─────────────────────────────────────────────────────────────────
   const [inputText, setInputText] = useState("");
   const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState("");
+  const [voiceNote, setVoiceNote] = useState("");
+  // null until the browser is checked on the client (avoids a hydration mismatch).
+  const [voiceSupported, setVoiceSupported] = useState<boolean | null>(null);
   const [sending, setSending] = useState(false);
 
   // ── Inbox ─────────────────────────────────────────────────────────────────
@@ -191,8 +145,15 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
 
   // ── Refs ──────────────────────────────────────────────────────────────────
   const chatBottomRef = useRef<HTMLDivElement>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const voiceRef = useRef<VoiceHandle | null>(null);
+  // Always the latest handleSend, so a voice result never calls a stale closure.
+  const sendRef = useRef<(text?: string) => Promise<void>>(async () => {});
 
+  // Feature-detect speech recognition once, on the client. Stop it on unmount.
+  useEffect(() => {
+    setVoiceSupported(getRecognitionCtor(window) !== null);
+    return () => voiceRef.current?.cancel();
+  }, []);
   // ---------------------------------------------------------------------------
   // Auto-scroll
   // ---------------------------------------------------------------------------
@@ -350,76 +311,50 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   const handleSend = async (overrideText?: string) => {
     const speech = (overrideText ?? inputText).trim();
     if (!speech || !activeCall) return;
-
+    // A typed send while the mic is open ends the listening session first.
+    voiceRef.current?.cancel();
+    voiceRef.current = null;
+    setVoiceNote("");
     setInputText("");
     setSending(true);
-
     try {
-      const res = await fetch("/api/dev/phone/turn", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ callSid: activeCall.callSid, speechResult: speech }),
-      });
-      const json = await res.json() as TurnResponse;
-
+      const res = await postTurn<TurnResponse>(activeCall.callSid, speech);
       if (!res.ok) {
-        pushSystem(`Error: ${json.error ?? res.statusText}`);
+        pushSystem(`Error: ${res.json.error ?? res.statusText}`);
         return;
       }
-
-      applyTurnResponse(json, speech);
+      applyTurnResponse(res.json, speech);
     } catch (err) {
       pushSystem(`Network error: ${err instanceof Error ? err.message : "unknown"}`);
     } finally {
       setSending(false);
     }
   };
-
+  sendRef.current = handleSend;
   // ---------------------------------------------------------------------------
   // Web Speech input
   // ---------------------------------------------------------------------------
   const startListening = () => {
-    const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+    const Ctor = getRecognitionCtor(window);
     if (!Ctor) {
-      pushSystem("SpeechRecognition is not available in this browser. Try Chrome or Edge.");
+      setVoiceSupported(false);
       return;
     }
-
-    const r = new Ctor();
-    r.lang = "en-CA";
-    r.interimResults = false;
-    r.maxAlternatives = 1;
-
-    r.onresult = (ev: SpeechRecognitionEvent) => {
-      const transcript = ev.results[0]?.[0]?.transcript ?? "";
-      setListening(false);
-      recognitionRef.current = null;
-      if (transcript) {
-        setInputText(transcript);
-        void handleSend(transcript);
-      }
-    };
-
-    r.onerror = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-
-    r.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-
-    recognitionRef.current = r;
-    r.start();
-    setListening(true);
+    setVoiceNote("");
+    voiceRef.current = startVoiceInput(Ctor, {
+      onListening: setListening,
+      onInterim: setInterim,
+      onMessage: setVoiceNote,
+      onFinal: (text) => {
+        voiceRef.current = null;
+        void sendRef.current(text);
+      },
+    });
   };
-
-  const stopListening = () => {
-    recognitionRef.current?.stop();
-    setListening(false);
+  const toggleTalk = () => {
+    if (listening && voiceRef.current) voiceRef.current.stop();
+    else startListening();
   };
-
   // ---------------------------------------------------------------------------
   // Callback card answer
   // ---------------------------------------------------------------------------
@@ -466,7 +401,8 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   // ---------------------------------------------------------------------------
   const handleHangUp = () => {
     window.speechSynthesis?.cancel();
-    recognitionRef.current?.stop();
+    voiceRef.current?.cancel();
+    voiceRef.current = null;
     setPhase("ended");
     pushSystem("Call ended by you.");
   };
@@ -596,51 +532,20 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
             </div>
           )}
 
-          {/* Input bar */}
+          {/* Input bar: text box and Send always; Talk only where supported */}
           {phase === "active" && (
-            <div className="flex items-center gap-2 px-4 py-3 bg-zinc-900 border-t border-zinc-800 shrink-0">
-              <input
-                type="text"
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void handleSend();
-                  }
-                }}
-                disabled={sending || listening}
-                className="flex-1 bg-zinc-800 border border-zinc-700 rounded px-3 py-2 text-sm font-mono
-                           disabled:opacity-50 focus:outline-none focus:ring-1 focus:ring-zinc-500"
-                placeholder="Type what the caller says and press Enter…"
-                aria-label="Caller speech input"
-              />
-              <button
-                onMouseDown={startListening}
-                onMouseUp={stopListening}
-                onTouchStart={startListening}
-                onTouchEnd={stopListening}
-                disabled={sending}
-                aria-label={listening ? "Listening — release to send" : "Hold to talk"}
-                className={`rounded px-3 py-2 text-sm font-semibold transition-colors select-none
-                  ${listening
-                    ? "bg-red-600 text-white ring-2 ring-red-400 animate-pulse"
-                    : "bg-zinc-700 text-zinc-200 hover:bg-zinc-600"
-                  } disabled:opacity-40 disabled:cursor-not-allowed`}
-              >
-                {listening ? "🎙 Listening…" : "🎤 Talk"}
-              </button>
-              <button
-                onClick={() => { void handleSend(); }}
-                disabled={sending || !inputText.trim()}
-                className="rounded bg-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200
-                           hover:bg-zinc-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                {sending ? "…" : "Send"}
-              </button>
-            </div>
+            <InputBar
+              text={inputText}
+              onTextChange={setInputText}
+              onSend={() => { void handleSend(); }}
+              sending={sending}
+              voiceSupported={voiceSupported}
+              listening={listening}
+              onToggleTalk={toggleTalk}
+              interim={interim}
+              note={voiceNote}
+            />
           )}
-
           {/* Debug panel */}
           {activeCall && <DebugPanel call={activeCall} />}
         </div>

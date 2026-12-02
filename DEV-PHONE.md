@@ -15,7 +15,7 @@ A browser-based phone simulator that calls the same code paths as real Twilio we
    Pick a household from the dropdown and press **Call** to start a screening conversation.
 
 ✅ **Typed or spoken input**  
-   Type what the caller says, or hold the **Talk** button to use the browser's Web Speech API (SpeechRecognition). Recognized speech is sent as a turn to the conversation engine.
+   Type what the caller says in the text box and press Enter or **Send**. Where the browser supports speech recognition (Chrome, Edge), a **Talk** button also appears: tap it, speak, and see the live transcript while it listens. Typed and spoken text both go to `/api/dev/phone/turn`. If the browser has no speech recognition (Firefox, and Opera, Brave or Safari when they return nothing), Talk is hidden and a "type instead" message is shown. Recognition errors, an empty result, or no speech within 8 seconds stop listening and show "Didn't catch that - try again or type it." Replies are always shown as text and also spoken with `speechSynthesis`.
 
 ✅ **Ghostline replies**  
    Appear as chat bubbles and are read aloud with `speechSynthesis`.
