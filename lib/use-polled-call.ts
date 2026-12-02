@@ -11,7 +11,7 @@
  * (audit fix #8b). Events are merged by id (lib/merge-events.ts).
  */
 import { useCallback, useEffect, useState } from "react";
-import { initialFollow, stepFollow } from "@/lib/live-follow";
+import { initialFollow, isOlderThanShown, stepFollow } from "@/lib/live-follow";
 import { mergeEvents } from "@/lib/merge-events";
 import { isReconnecting } from "@/lib/poll-state";
 import type { LivePayload } from "@/lib/live-poll";
@@ -56,6 +56,8 @@ export function usePolledCall(
     let failures = 0;
     const followActive = callId === null;
     let track = initialFollow(forced ?? callId);
+    /** The call on screen, to ignore an older unclosed call when asking for the active one. */
+    let shown: { id: string; startedAt: string } | null = null;
 
     const poll = async () => {
       let delay: number | null = intervalMs;
@@ -78,9 +80,13 @@ export function usePolledCall(
           return;
         }
         if (!res.ok) throw new Error(`status ${res.status}`);
-        const data = (await res.json()) as LivePayload;
+        const payload = (await res.json()) as LivePayload;
         if (cancelled) return;
         failures = 0;
+        // Asking for the active call: an older call that was never closed is not news.
+        const stale = followActive && payload.call !== null && isOlderThanShown(shown, payload.call);
+        const data: LivePayload = stale ? { ...payload, call: null, events: [], reportId: null } : payload;
+        if (data.call) shown = { id: data.call.id, startedAt: data.call.started_at };
         const step = stepFollow(track, data.call, followActive, intervalMs);
         track = step.next;
         delay = step.delayMs;

@@ -12,6 +12,7 @@
  * no changes.
  */
 
+import type { Tactic } from "@/lib/persona-tactics";
 import { getAI, AIUnavailableError } from "@/lib/providers";
 import type { AITurnResponse, AITrace, ConversationTurn, PersonaContext } from "@/lib/providers";
 import { z } from "zod";
@@ -64,8 +65,10 @@ export async function callGemini(
   latestSpeech: string,
   inTimeWaster = false,
   trace?: AITrace,
+  /** The stalling tactic for this persona turn (lib/persona-tactics.ts). */
+  tactic?: Tactic,
 ): Promise<GeminiResponse> {
-  const context: PersonaContext = { familyName, inTimeWaster };
+  const context: PersonaContext = { familyName, inTimeWaster, ...(tactic ? { tactic } : {}) };
   // getAI() / new GeminiAI() throw a plain Error when GEMINI_API_KEY is
   // missing. Convert that into AIUnavailableError so engine() falls back to
   // rules-only scoring instead of dropping the call.

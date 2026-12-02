@@ -24,6 +24,9 @@ import {
 } from "@/lib/db";
 import type { CallRow, CallEventRow, FraudReportRow } from "@/lib/db";
 import { z } from "zod";
+import { safeClaimedIdentity } from "@/lib/claimed-identity";
+import { deriveSafeWord } from "@/lib/live-status";
+import { safeWordLabel, speakerLabel } from "@/lib/live-format";
 
 // ---------------------------------------------------------------------------
 // Typed report schema
@@ -52,8 +55,13 @@ export const FraudReportDataSchema = z.object({
       quote: z.string().default(""),
     }),
   ),
-  /** "passed" | "failed" | "not asked" */
-  safe_word_result: z.enum(["passed", "failed", "not asked"]),
+  /**
+   * The same state /live shows (lib/live-status.ts deriveSafeWord): "passed",
+   * "failed", "asked" (the challenge was said, no answer yet) or "not asked".
+   */
+  safe_word_result: z.enum(["passed", "failed", "asked", "not asked"]),
+  /** Safe word attempts made (for "Failed (1 of 2 attempts)"). Absent in older reports. */
+  safe_word_attempts: z.number().int().default(0),
   /** "denied" | "confirmed" | "no_answer" | "not initiated" */
   callback_result: z.enum(["denied", "confirmed", "no_answer", "not initiated"]),
   /** Full conversation: array of { speaker, text } oldest-first. */
@@ -80,7 +88,8 @@ function extractTranscript(
   return events
     .filter((e) => e.type === "transcript")
     .map((e) => ({
-      speaker: typeof e.payload["speaker"] === "string" ? e.payload["speaker"] : "caller",
+      // Ghostline's own lines are stored as "system"; the report calls them "ghostline", like /live.
+      speaker: e.payload["speaker"] === "system" ? "ghostline" : "caller",
       text:    typeof e.payload["text"]    === "string" ? e.payload["text"]    : "",
     }))
     .filter((t) => t.text.length > 0);
@@ -95,15 +104,13 @@ function extractRedFlags(events: CallEventRow[]): Array<{ flag_id: string; quote
     }));
 }
 
-function extractSafeWordResult(
-  events: CallEventRow[],
-): "passed" | "failed" | "not asked" {
-  const attempts = events.filter((e) => e.type === "safe_word_attempt");
-  if (attempts.length === 0) return "not asked";
-  const lastAttempt = attempts[attempts.length - 1]!;
-  return lastAttempt.payload["matched"] === true ? "passed" : "failed";
+function extractSafeWord(events: CallEventRow[]): {
+  result: "passed" | "failed" | "asked" | "not asked";
+  attempts: number;
+} {
+  const { status, attempts } = deriveSafeWord(events);
+  return { result: status === "not_asked" ? "not asked" : status, attempts };
 }
-
 function extractCallbackResult(
   events: CallEventRow[],
 ): "denied" | "confirmed" | "no_answer" | "not initiated" {
@@ -117,7 +124,7 @@ function extractCallbackResult(
 }
 
 function guessScamType(call: CallRow, flags: string[]): string {
-  const identity = (call.claimed_identity ?? "").toLowerCase();
+  const identity = (safeClaimedIdentity(call.claimed_identity) ?? "").toLowerCase();
   if (flags.includes("emergency_story") && identity.match(/grandson|granddaughter|son|daughter|family/)) {
     return "grandparent scam";
   }
@@ -164,18 +171,20 @@ export async function buildAndStoreReport(
   const events = await getCallEvents(callId);
 
   const redFlags   = extractRedFlags(events);
+  const safeWord   = extractSafeWord(events);
   const transcript = extractTranscript(events);
   const flagIds    = redFlags.map((f) => f.flag_id);
 
   const report: FraudReportData = FraudReportDataSchema.parse({
     date_time:        call.started_at,
     caller_number:    call.from_number,
-    claimed_identity: call.claimed_identity,
+    claimed_identity: safeClaimedIdentity(call.claimed_identity),
     scam_type:        guessScamType(call, flagIds),
     amount:           call.requested_amount,
     payment_method:   call.payment_method,
     red_flags:        redFlags,
-    safe_word_result: extractSafeWordResult(events),
+    safe_word_result: safeWord.result,
+    safe_word_attempts: safeWord.attempts,
     callback_result:  extractCallbackResult(events),
     transcript,
     risk_score:       call.risk_score ?? 0,
@@ -230,6 +239,16 @@ export async function loadReport(reportId: string): Promise<{
 
   const row = FraudReportSchema.parse(data);
   const reportData = FraudReportDataSchema.parse(row.report);
+  // Older stored reports hold a safe word state computed from attempts only
+  // ("not asked" even when the challenge was said). Read it again from the
+  // events, with the same function as /live, so the two never disagree.
+  try {
+    const safeWord = extractSafeWord(await getCallEvents(row.call_id));
+    reportData.safe_word_result = safeWord.result;
+    reportData.safe_word_attempts = safeWord.attempts;
+  } catch {
+    /* keep the stored value */
+  }
   return { row, data: reportData };
 }
 
@@ -261,7 +280,7 @@ export function buildCafcText(report: FraudReportData): string {
     `Scam type:           ${report.scam_type}`,
     `Amount requested:    ${report.amount ?? "not stated"}`,
     `Payment method:      ${report.payment_method ?? "not stated"}`,
-    `Safe word result:    ${report.safe_word_result}`,
+    `Safe word result:    ${safeWordLabel(report.safe_word_result, report.safe_word_attempts)}`,
     `Callback result:     ${report.callback_result}`,
     `Risk score:          ${report.risk_score}/100 (${report.risk_level.toUpperCase()})`,
     "",
@@ -273,7 +292,7 @@ export function buildCafcText(report: FraudReportData): string {
     "",
     "Full transcript:",
     ...report.transcript.map(
-      (t) => `  [${t.speaker.toUpperCase()}] ${t.text}`,
+      (t) => `  [${speakerLabel(t.speaker)}] ${t.text}`,
     ),
     "",
     "=== END OF REPORT ===",

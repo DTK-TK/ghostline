@@ -102,6 +102,9 @@ To take real calls, point your Twilio number's voice webhook at `POST <PUBLIC_BA
 - `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after that) to protect the Gemini free quota. The session is a random httpOnly cookie, and the counts live in the `dev_phone_turns` table (migration `0008`). The simulator keeps its own limits (one run per 30 seconds, 50 per day).
 - The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires `DASHBOARD_PASSCODE`, `PUBLIC_BASE_URL`, `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Only the `TWILIO_*` variables become optional. Real Twilio webhooks stay closed without `TWILIO_AUTH_TOKEN`.
 - Set `DEMO_MODE` in the Vercel project settings and redeploy. Only the exact value `true` enables it.
+## Clean-up and stale calls
+- **Abandoned calls close themselves.** A call with no activity for 10 minutes (a closed dev phone tab, an unfinished simulation) is finalized as outcome `abandoned`, ended at its last activity. There is no cron: the sweep runs when `/calls`, `/api/calls`, `/api/live` or a call finish is handled, at most once every 30 seconds per server instance. "Scammer time wasted" never exceeds the real call length or `TIME_WASTER_SECONDS` plus 30 seconds.
+- **Reset the demo data.** `npm run reset-demo` deletes the demo household's calls, turns (call events), fraud reports, alert rows and Mock Inbox messages, and every `dev_phone_turns` row (that table has no household column). It keeps the household, family members and contacts. It reads `.env.local`, shows which Supabase project it will empty with the counts, and only continues if you type `reset <project ref>`. Run it before a judging session or after testing.
 ## For judges
 
 Fill in the placeholders below before submitting.

@@ -19,6 +19,7 @@
 import { getCallById, getCallEvents } from "@/lib/db";
 import type { CallEventRow, CallRow } from "@/lib/db";
 import { sendAlerts } from "@/lib/alerts";
+import { safeClaimedIdentity } from "@/lib/claimed-identity";
 import type { AlertContext } from "@/lib/alerts";
 
 export interface AlertCallOptions {
@@ -62,7 +63,7 @@ export async function alertCall(callId: string, opts: AlertCallOptions = {}): Pr
     await sendAlerts({
       call,
       level,
-      claimedIdentity: call.claimed_identity,
+      claimedIdentity: safeClaimedIdentity(call.claimed_identity),
       requestedAmount: call.requested_amount,
       paymentMethod: call.payment_method,
       safeWordResult: safeWordResult(events),

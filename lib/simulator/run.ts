@@ -99,6 +99,8 @@ function outcomeFor(state: CallState): CallOutcome {
   if (state === "scam_blocked") return "blocked";
   if (state === "time_wasted") return "time_wasted";
   if (state === "verified" || state === "transferring") return "transferred";
+  // A legitimate call that finished normally (a message was taken): not "unknown".
+  if (state === "completed") return "ended";
   return "unknown";
 }
 
@@ -183,7 +185,11 @@ export async function nextStep(input: { callSid: string; index: number }): Promi
       await recordTimeWastedExit({ callId: call.id, reason: "caller_hung_up" });
       finalState = "completed";
     }
-    await finalizeCall(fresh, { state: finalState, outcome: outcomeFor(state) });
+    // The script ended while still screening: the call is finalized as completed, so its outcome is "ended".
+    await finalizeCall(fresh, {
+      state: finalState,
+      outcome: outcomeFor(state === "screening" ? "completed" : state),
+    });
   }
   const latest = await getCallBySid(callSid);
   return {

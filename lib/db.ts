@@ -114,6 +114,10 @@ export const CallOutcomeSchema = z.enum([
   "dropped",
   "time_wasted",
   "unknown",
+  // A normal call that finished with no decision to connect or block (a message was taken).
+  "ended",
+  // No activity for 10 minutes: closed by lib/sweep-stale-calls.ts.
+  "abandoned",
 ]);
 
 export type CallState = z.infer<typeof CallStateSchema>;
@@ -527,6 +531,30 @@ export async function getSimulatedCallStarts(householdId: string, sinceIso: stri
   return ((data ?? []) as { started_at: string }[]).map((r) => r.started_at);
 }
 
+/** Calls with no ended_at that started at or before `cutoffIso`, oldest first (the sweep checks their activity). */
+export async function getOpenCallsStartedBefore(cutoffIso: string, limit = 25): Promise<CallRow[]> {
+  const { data, error } = await adminDb()
+    .from("calls")
+    .select("*")
+    .is("ended_at", null)
+    .lte("started_at", cutoffIso)
+    .order("started_at", { ascending: true })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []).map((row: unknown) => CallSchema.parse(row));
+}
+/** created_at of the newest event of a call, or null when it has none. */
+export async function getLastEventAt(callId: string): Promise<string | null> {
+  const { data, error } = await adminDb()
+    .from("call_events")
+    .select("created_at")
+    .eq("call_id", callId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? (data as { created_at: string }).created_at : null;
+}
 /** created_at of one browser-phone session's turns since `sinceIso` (DEMO_MODE rate limit). */
 export async function getDevPhoneTurnTimes(sessionId: string, sinceIso: string): Promise<string[]> {
   const { data, error } = await adminDb()

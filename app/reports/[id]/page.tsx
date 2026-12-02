@@ -22,6 +22,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { loadReport, buildCafcText } from "@/lib/report";
 import { formatReportTime, parseReportId, riskDisplay } from "@/lib/report-view";
+import { safeWordLabel, speakerLabel } from "@/lib/live-format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ReportClient from "./report-client";
@@ -121,7 +122,7 @@ async function ReportContent({ params }: PageParams) {
                       : "text-muted-foreground"
                 }
               >
-                {data.safe_word_result}
+                {safeWordLabel(data.safe_word_result, data.safe_word_attempts)}
               </span>
             </Dd>
 
@@ -178,7 +179,7 @@ async function ReportContent({ params }: PageParams) {
             {data.transcript.map((t, i) => (
               <li key={i} className="flex gap-3">
                 <span className="w-24 shrink-0 font-semibold">
-                  {t.speaker.toUpperCase()}
+                  {speakerLabel(t.speaker)}
                 </span>
                 <span>{t.text}</span>
               </li>

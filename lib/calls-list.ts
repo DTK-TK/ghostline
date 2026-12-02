@@ -17,6 +17,7 @@ import {
 } from "@/lib/db";
 import { timeWastedSummary, type TimeWastedSummary } from "@/lib/time-waster";
 import { maskNumber } from "@/lib/live-public";
+import { safeClaimedIdentity } from "@/lib/claimed-identity";
 import type { LiveLevel } from "@/lib/live-status";
 
 export const PAGE_SIZE = 25;
@@ -64,11 +65,13 @@ export function toCallListRow(
   now: Date = new Date(),
 ): CallListRow {
   return {
-    timeWasted: timeWastedSummary(events, now),
+    // Never longer than the call itself (an ended call stops its clock).
+    timeWasted: timeWastedSummary(events, now, { callEndedAt: call.ended_at }),
     id: call.id,
     startedAt: call.started_at,
     from: maskNumber(call.from_number),
-    claimedIdentity: call.claimed_identity,
+    // Rows stored before the stricter rules ("Still Waiting") show as Unknown.
+    claimedIdentity: safeClaimedIdentity(call.claimed_identity),
     level: levelOf(call),
     score: call.risk_score,
     outcome: call.outcome,
@@ -94,6 +97,9 @@ export function buildPage(
 }
 
 export async function loadCallsPage(before?: string | null): Promise<CallsPageData> {
+  // Close abandoned calls first, so none shows "In progress" for ever (never throws).
+  const { sweepStaleCallsSafe } = await import("@/lib/sweep-stale-calls");
+  await sweepStaleCallsSafe();
   const householdId = await getServedHouseholdId();
   if (!householdId) return { rows: [], nextCursor: null };
   const calls = await getCallsPage(householdId, PAGE_SIZE + 1, before ?? undefined);

@@ -110,14 +110,22 @@ describe("the callback never silently skips", () => {
   it('an AI name that is not a name ("in trouble") is dropped, not stored and not spoken', async () => {
     mem.gemini.mockResolvedValue({ ...AI, claimed_identity: "in trouble" });
     await say("Grandma it's me, I'm in trouble.");
+    // Never spoken as a name. Stored as the relationship the caller claimed ("it's me, grandma").
     expect(mem.callbackCall.mock.calls[0]![2]).toBe("someone");
-    expect(mem.call!.claimed_identity ?? null).toBeNull();
+    expect(mem.call!.claimed_identity).toBe("grandchild");
   });
 
-  it("the AI's own name still wins when it is clean", async () => {
+  it("the AI's name is used when the caller really said it", async () => {
+    mem.gemini.mockResolvedValue({ ...AI, claims_family: true, claimed_identity: "Jordan Lee" });
+    await say("Hello, Jordan Lee here.");
+    expect(mem.callbackCall.mock.calls[0]![2]).toBe("Jordan Lee");
+  });
+
+  it("an AI name the caller never said is dropped (identity comes only from explicit claims)", async () => {
     mem.gemini.mockResolvedValue({ ...AI, claims_family: true, claimed_identity: "Jordan" });
     await say("Hello, it's me.");
-    expect(mem.callbackCall.mock.calls[0]![2]).toBe("Jordan");
+    expect(mem.callbackCall.mock.calls[0]![2]).toBe("someone");
+    expect(mem.call!.claimed_identity).toBe("family member");
   });
 });
 

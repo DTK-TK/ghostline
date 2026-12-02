@@ -69,6 +69,8 @@ const OUTCOME_TEXT: Record<CallOutcome, string> = {
   dropped: "Caller hung up",
   time_wasted: "Caller kept busy, then the call ended",
   unknown: "Not recorded",
+  ended: "Call ended normally",
+  abandoned: "Caller left without finishing (no activity for 10 minutes)",
 };
 
 export function outcomeText(outcome: CallOutcome | null, ended: boolean): string {

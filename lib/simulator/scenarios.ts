@@ -93,6 +93,8 @@ function withPersonaLines(s: Scenario): Scenario {
   };
 }
 
+/** The doctor's office's last line: it asks for nothing and ends the call politely. */
+export const DOCTOR_CLOSING_LINE = "That is all from us. Thank you, and have a good day.";
 /** Scenario ids are lowercase letters only, so they survive inside a call sid. */
 export const SCENARIOS: Record<string, Scenario> = {
   // The grandparent scammer claims to be family: the family member says it is not them.
@@ -101,7 +103,12 @@ export const SCENARIOS: Record<string, Scenario> = {
   ),
   cra: withPersonaLines(fromFixture("cra", "CRA tax scam", "scam-cra-1")),
   bank: withPersonaLines(fromFixture("bank", "Bank and tech support scam", "scam-bank-1")),
-  doctor: fromFixture("doctor", "Legitimate doctor's office", "legit-doctor-1"),
+  // A full legitimate call: the fixture's two lines plus a closing one. An unknown caller
+  // is screened for three caller turns and then a message is taken, so three lines are what
+  // let this call finish on its own (LOW, ended) instead of being cut off after two.
+  doctor: fromFixture("doctor", "Legitimate doctor's office", "legit-doctor-1", [
+    { kind: "speech", text: DOCTOR_CLOSING_LINE },
+  ]),
   // The safe word follows the family claim, as a real grandchild would answer
   // the challenge. Appending it after the fixture lines would make the second
   // fixture line the (wrong) first attempt.

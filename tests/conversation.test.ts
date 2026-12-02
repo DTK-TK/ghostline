@@ -428,10 +428,11 @@ describe("engine: transitions, dedup, fallback, floor, updateCall", () => {
     engine: (i: any) => Promise<any>,
     currentState: State = "screening",
     currentRiskScore = 0,
+    speechResult = "Hello, I am calling about your appointment",
   ) =>
     engine({
       callSid: "CA_test",
-      speechResult: "Hello, I am calling about your appointment",
+      speechResult,
       currentState,
       currentRiskScore,
     });
@@ -704,7 +705,8 @@ describe("engine: transitions, dedup, fallback, floor, updateCall", () => {
           summary: "Caller says they are from the bank.",
         }),
       });
-      await run(engine);
+      // The AI's name is kept because the caller said it.
+      await run(engine, "screening", 0, "Hello, Pat Example here, about your appointment");
       expect(db.updateCall).toHaveBeenCalledWith("CA_test", {
         risk_score: 55,
         risk_level: "medium",

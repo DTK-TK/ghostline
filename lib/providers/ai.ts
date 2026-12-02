@@ -21,6 +21,8 @@ import { extractAmount, extractPaymentMethod } from "@/lib/extract-evidence";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
 import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
 import { ENTRY_LINE, GRANDMOTHER_LINES } from "@/lib/time-waster";
+import { TACTIC_INSTRUCTION } from "@/lib/persona-tactics";
+import type { Tactic } from "@/lib/persona-tactics";
 import {
   AI_BUDGET_MS,
   AI_FAST_FAILURE_MS,
@@ -159,6 +161,8 @@ export interface ConversationTurn {
 export interface PersonaContext {
   familyName: string;
   inTimeWaster: boolean;
+  /** The stalling tactic the persona must use this turn (chosen by the engine). */
+  tactic?: Tactic;
 }
 
 export interface AIProvider {
@@ -410,14 +414,22 @@ export class MockAI implements AIProvider {
  * The JSON schema is the same as buildSystemPrompt() so AITurnResponseSchema
  * is unchanged.
  */
-export function buildTimeWasterPrompt(): string {
+export function buildTimeWasterPrompt(tactic?: Tactic): string {
+  // With a chosen tactic the model uses only that one, so replies differ turn to turn.
+  // Without one (older callers) it may pick any, but never the same one twice running.
+  const tacticRules = tactic
+    ? `- This turn use ONLY this stalling tactic: ${TACTIC_INSTRUCTION[tactic]}
+- Do not use any other tactic this turn. Do not start with "Did you say".`
+    : `- Stall with ONE tactic per turn and change it every turn: mishear a word, lose your glasses,
+  talk about your cat Marmalade, the kettle, ask them to spell their name, start a long story,
+  or put the phone down for a moment. Never start with "Did you say".`
   return `\
 You are a slow, friendly, chatty grandmother answering the telephone. The caller is an unknown person.
 
 PERSONA RULES (follow strictly):
-- Mishear what the caller says, using a similar-sounding word.
-- Mention looking for your glasses.
-- Talk about your cat, Marmalade.
+${tacticRules}
+- Your cat is called Marmalade. Mention him only when the tactic is the cat.
+- Use different opening words every turn.
 - Wander off topic. Never help the caller reach their goal.
 - Never agree to, repeat or confirm any name, number, amount or address.
 - Never give out any personal information about anyone. Never say whether anyone is home or out,
@@ -447,7 +459,7 @@ Respond ONLY with valid JSON matching this exact schema, no markdown, no code fe
 }
 
 function selectSystemPrompt(context: PersonaContext): string {
-  return context.inTimeWaster ? buildTimeWasterPrompt() : buildSystemPrompt(context);
+  return context.inTimeWaster ? buildTimeWasterPrompt(context.tactic) : buildSystemPrompt(context);
 }
 
 function buildSystemPrompt(context: PersonaContext): string {

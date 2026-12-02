@@ -6,19 +6,22 @@
  */
 
 import type { CallEventRow, CallOutcome, CallState } from "@/lib/db";
+import { ALL_TACTIC_LINES } from "@/lib/persona-tactics";
 
 export const MAX_SECONDS = 180;
+/**
+ * The time wasted can never exceed the limit by more than this. The engine
+ * ends the persona at the limit; this absorbs the gap between the last turn
+ * and the hang-up, and stops an abandoned call from counting up forever.
+ */
+export const TIME_WASTED_GRACE_SECONDS = 30;
 
 // ---- Scripted lines (each under 20 words, at most 2 sentences) -------------
 
 export const ENTRY_LINE = "Oh my, hold on dear, I can't find my glasses.";
 
-export const GRANDMOTHER_LINES: readonly string[] = [
-  "Now where did I put that? Marmalade, get off the phone table!",
-  "Could you speak up a little? I'm a bit hard of hearing.",
-  "I'm sorry, what was that? I was just feeding the cat.",
-  "One moment, I need to sit down. My hip is acting up today.",
-];
+/** Scripted persona lines, one set per stalling tactic (lib/persona-tactics.ts). The entry line is separate. */
+export const GRANDMOTHER_LINES: readonly string[] = ALL_TACTIC_LINES;
 
 export const GOODBYE_LINE = "Oh dear, I must go feed Marmalade. Goodbye!";
 
@@ -77,10 +80,18 @@ export interface TimeWastedSummary {
   running: boolean;
 }
 
-/** Duration for the dashboard. Null when the persona never started. */
+/**
+ * Duration for the dashboard. Null when the persona never started.
+ *
+ * Never longer than the real call: when `callEndedAt` is given and there is no
+ * exit event, the time stops there and is not running. Never longer than
+ * TIME_WASTER_SECONDS + 30 s either, so a call left open cannot count up
+ * without end.
+ */
 export function timeWastedSummary(
   events: readonly EventLike[],
   now: Date,
+  opts: { callEndedAt?: string | null } = {},
 ): TimeWastedSummary | null {
   const idx = lastEntryIndex(events);
   if (idx < 0) return null;
@@ -89,13 +100,16 @@ export function timeWastedSummary(
   const exit = events
     .slice(idx + 1)
     .find((e) => e.type === "state_change" && e.payload["from"] === "time_wasted");
-  const endedAt = exit ? (str(exit.payload["ended_at"]) ?? exit.created_at) : null;
+  const exitAt = exit ? (str(exit.payload["ended_at"]) ?? exit.created_at) : null;
+  // No exit event but the call has ended: the time stopped when the call did.
+  const endedAt = exitAt ?? str(opts.callEndedAt);
 
   const startMs = Date.parse(startedAt);
   const endMs = endedAt ? Date.parse(endedAt) : now.getTime();
+  const cap = limitSeconds() + TIME_WASTED_GRACE_SECONDS;
   const seconds = Number.isNaN(startMs) || Number.isNaN(endMs)
     ? 0
-    : Math.max(0, Math.floor((endMs - startMs) / 1000));
+    : Math.min(cap, Math.max(0, Math.floor((endMs - startMs) / 1000)));
 
   return { startedAt, endedAt, seconds, running: endedAt === null };
 }
@@ -104,7 +118,10 @@ export function timeWastedSummary(
 export function displaySeconds(summary: TimeWastedSummary, nowMs: number): number {
   if (!summary.running) return summary.seconds;
   const start = Date.parse(summary.startedAt);
-  return Number.isNaN(start) ? summary.seconds : Math.max(0, Math.floor((nowMs - start) / 1000));
+  if (Number.isNaN(start)) return summary.seconds;
+  // The browser does not know TIME_WASTER_SECONDS, so it uses the largest allowed limit.
+  const cap = MAX_SECONDS + TIME_WASTED_GRACE_SECONDS;
+  return Math.min(cap, Math.max(0, Math.floor((nowMs - start) / 1000)));
 }
 
 export interface TimeWastedView extends TimeWastedSummary {

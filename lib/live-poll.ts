@@ -33,6 +33,8 @@ export interface LiveDeps {
   getCallEvents(callId: string): Promise<CallEventRow[]>;
   getFraudReportId(callId: string): Promise<string | null>;
   now(): Date;
+  /** Closes calls left open for 10 minutes (lib/sweep-stale-calls.ts). Never throws. */
+  sweep?(now: Date): Promise<unknown>;
 }
 
 const defaultDeps: LiveDeps = {
@@ -41,12 +43,22 @@ const defaultDeps: LiveDeps = {
   getCallEvents,
   getFraudReportId,
   now: () => new Date(),
+  sweep: async (now) => {
+    const { sweepStaleCallsSafe } = await import("@/lib/sweep-stale-calls");
+    return sweepStaleCallsSafe(now);
+  },
 };
 
 const CallIdSchema = z.uuid();
 
 export async function getLivePayload(callId: string | null, deps: LiveDeps = defaultDeps): Promise<LiveResult> {
   const now = deps.now();
+  // Abandoned calls must not be shown as the "active" call or keep counting.
+  try {
+    await deps.sweep?.(now);
+  } catch {
+    /* a failed sweep never breaks the live view */
+  }
   try {
     let call: CallRow | null;
     if (callId === null) {

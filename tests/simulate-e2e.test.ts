@@ -113,6 +113,9 @@ vi.mock("@/lib/report", () => ({
 }));
 
 import { startSimulation, nextStep } from "@/lib/simulator/run";
+import { SCENARIOS, DOCTOR_CLOSING_LINE } from "@/lib/simulator/scenarios";
+import { buildPage } from "@/lib/calls-list";
+import { scoreRules } from "@/lib/scoring/rules";
 
 const HOUSEHOLD_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -153,6 +156,46 @@ describe("doctor, the legitimate scenario (task 24, second half)", () => {
     expect(mem.sms).toEqual([]);
     expect(mem.reports).toEqual([]);
     expect(mem.events.some((e) => e.type === "alert_sent")).toBe(false);
+  });
+
+  // Judge bug 1: the doctor scenario "finished" with an empty view and no /calls row.
+  it("plays a full legitimate conversation that ends LOW, outcome ended, and is listed in /calls", async () => {
+    const start = await startSimulation({ householdId: HOUSEHOLD_ID, scenarioId: "doctor" });
+    const results = [];
+    let index = 0;
+    do {
+      results.push(await nextStep({ callSid: start.callSid, index: index++ }));
+    } while (!results.at(-1)!.done);
+
+    // Every scripted line was played, and only the last one finished the call.
+    expect(results).toHaveLength(SCENARIOS.doctor!.lines.length);
+    expect(results.slice(0, -1).every((r) => !r.done)).toBe(true);
+    expect(results.every((r) => r.reply.length > 0)).toBe(true);
+
+    const call = mem.calls.find((c) => c.call_sid === start.callSid)!;
+    expect(call.state).toBe("completed");
+    expect(call.outcome).toBe("ended");
+    expect(call.risk_level).toBe("low");
+    expect(call.ended_at).not.toBeNull();
+
+    // The transcript is full: each caller line has Ghostline's reply after it.
+    const lines = mem.events
+      .filter((e) => e.call_id === call.id && e.type === "transcript")
+      .map((e) => [e.payload.speaker, e.payload.text]);
+    expect(lines.filter(([who]) => who === "caller")).toHaveLength(3);
+    expect(lines.filter(([who]) => who === "system")).toHaveLength(3);
+    expect(lines.map(([who]) => who)).toEqual(["caller", "system", "caller", "system", "caller", "system"]);
+    expect(lines[4]![1]).toBe(DOCTOR_CLOSING_LINE);
+
+    // It appears in the Calls list with its outcome and LOW.
+    const page = buildPage([call as never], {});
+    expect(page.rows).toHaveLength(1);
+    expect(page.rows[0]).toMatchObject({ id: call.id, level: "low", outcome: "ended", simulated: true });
+    expect(page.rows[0]!.timeWasted).toBeNull();
+  });
+
+  it("the closing line asks for nothing: rules and flags find nothing", () => {
+    expect(scoreRules(SCENARIOS.doctor!.lines.map((l) => (l.kind === "speech" ? l.text : "")))).toMatchObject({ score: 0, flags: [] });
   });
 });
 

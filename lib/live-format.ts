@@ -29,6 +29,16 @@ export function safeWordText(status: SafeWordStatus, attempts: number): string {
   }
 }
 
+/** The report stores "not asked"; /live uses "not_asked". Both map to the same text. */
+export function safeWordLabel(result: string, attempts: number): string {
+  const status: SafeWordStatus =
+    result === "passed" || result === "failed" || result === "asked" ? result : "not_asked";
+  return safeWordText(status, attempts);
+}
+/** Who spoke, as shown on /live, the call page and the report: CALLER or GHOSTLINE. */
+export function speakerLabel(speaker: string): "CALLER" | "GHOSTLINE" {
+  return speaker === "caller" ? "CALLER" : "GHOSTLINE";
+}
 export function callbackText(status: CallbackStatus, target: string | null): string {
   switch (status) {
     case "not_initiated":

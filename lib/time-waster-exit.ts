@@ -13,7 +13,7 @@ import { appendEvent, getCallEvents } from "@/lib/db";
 import type { CallOutcome } from "@/lib/db";
 import { startedAtFrom, timeWastedSummary } from "@/lib/time-waster";
 
-export type ExitReason = "caller_hung_up" | "caller_silent";
+export type ExitReason = "caller_hung_up" | "caller_silent" | "abandoned";
 
 export interface TimeWastedExit {
   outcome: CallOutcome;

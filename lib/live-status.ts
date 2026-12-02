@@ -114,15 +114,12 @@ function deriveTimeWasted(
   events: CallEventRow[],
   now: number,
 ): LiveTimeWasted | null {
-  const summary = timeWastedSummary(events, new Date(now));
-  if (!summary) return null;
-  if (!summary.running || !call.ended_at) return summary;
-  // The call ended without an exit event: freeze at the call's end time.
-  const frozen = timeWastedSummary(events, new Date(ms(call.ended_at)));
-  return { ...frozen!, endedAt: call.ended_at, running: false };
+  // A call that ended without an exit event stops at the call's end time, and
+  // the time never exceeds the limit plus a short grace (lib/time-waster.ts).
+  return timeWastedSummary(events, new Date(now), { callEndedAt: call.ended_at });
 }
-
-function deriveSafeWord(events: CallEventRow[]): { status: SafeWordStatus; attempts: number } {
+/** The safe word state of a call. /live and the fraud report both read it from here. */
+export function deriveSafeWord(events: CallEventRow[]): { status: SafeWordStatus; attempts: number } {
   const attempts = events.filter((e) => e.type === "safe_word_attempt");
   if (attempts.some((e) => e.payload["matched"] === true)) {
     return { status: "passed", attempts: attempts.length };

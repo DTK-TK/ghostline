@@ -24,13 +24,13 @@ import {
 import type { CallState, CallOutcome, RiskLevel, CallEventRow } from "@/lib/db";
 import {
   ENTRY_LINE,
-  GRANDMOTHER_LINES,
   GOODBYE_LINE,
   limitSeconds,
   elapsedSeconds,
   startedAtFrom,
   enterHighRisk,
 } from "@/lib/time-waster";
+import { choosePersonaReply, nextTactic } from "@/lib/persona-tactics";
 import { scoreRules, QUOTE_MAX_CHARS } from "@/lib/scoring/rules";
 import { callGemini, GeminiUnavailableError } from "@/lib/scoring/ai";
 import type { ConversationTurn } from "@/lib/scoring/ai";
@@ -47,7 +47,7 @@ import { checkSafeWord } from "@/lib/safe-word";
 import { startCallback, HOLD_REPLY } from "@/lib/callback";
 import { claimsFamilyByPattern } from "@/lib/family-claim";
 import { withoutCurrentCallerTurn } from "@/lib/current-turn";
-import { cleanClaimedName, extractClaimedName } from "@/lib/claimed-identity";
+import { aiIdentityFromSpeech, cleanClaimedName, extractClaimedIdentity, isValidIdentity } from "@/lib/claimed-identity";
 import {
   SAFE_WORD_CHALLENGE,
   SAFE_WORD_RETRY,
@@ -342,9 +342,14 @@ function validatePersonaReply(text: string | undefined): string | null {
   return ok && !PERSONA_FORBIDDEN.test(ok) ? ok : null;
 }
 
-/** Scripted persona line: ENTRY_LINE on entry, then rotated by turn index. */
-function scriptedPersonaLine(events: CallEventRow[], entering: boolean): string {
-  if (entering) return ENTRY_LINE;
+/** How many earlier Ghostline lines the variety rules look at (an exact line is not repeated within these). */
+const PERSONA_HISTORY = 8;
+/**
+ * What the persona has already said and which turn this is, for the variety
+ * rules in lib/persona-tactics.ts. `previousReplies` are the last Ghostline
+ * lines (the entry line is the last one stored before the entry event).
+ */
+function personaContext(events: CallEventRow[]): { previousReplies: string[]; turnIndex: number } {
   let entryIdx = -1;
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!;
@@ -356,10 +361,23 @@ function scriptedPersonaLine(events: CallEventRow[], entering: boolean): string 
   const callerTurns = events
     .slice(entryIdx + 1)
     .filter((e) => e.type === "transcript" && e.payload["speaker"] === "caller").length;
-  const idx = Math.max(0, callerTurns - 1);
-  return GRANDMOTHER_LINES[idx % GRANDMOTHER_LINES.length]!;
+  const previousReplies = events
+    .filter((e) => e.type === "transcript" && e.payload["speaker"] === "system")
+    .map((e) => (typeof e.payload["text"] === "string" ? e.payload["text"] : ""))
+    .filter((text) => text !== "")
+    .slice(-PERSONA_HISTORY);
+  return { previousReplies, turnIndex: Math.max(0, callerTurns - 1) };
 }
-
+/**
+ * The persona's reply. On entry: the AI's line, else ENTRY_LINE. After that the
+ * variety rules decide (lib/persona-tactics.ts): a different tactic every turn
+ * and no repeated opening words.
+ */
+function personaReply(events: CallEventRow[], entering: boolean, aiReply: string | null): string {
+  if (entering) return aiReply ?? ENTRY_LINE;
+  const { previousReplies, turnIndex } = personaContext(events);
+  return choosePersonaReply({ previousReplies, aiReply, turnIndex });
+}
 /**
  * The AI's screening reply after the reply guard. Household information or an
  * instruction (where to leave a parcel, whether anyone is home, when they are
@@ -470,7 +488,13 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
   const aiStart = Date.now();
   const aiTrace: AITrace = {};
   try {
-    geminiResult = await callGemini(household.family_name, history, speechResult, persona, aiTrace);
+    // In the persona, the engine picks this turn's stalling tactic (never the one the
+    // last reply used) and tells the AI; the reply is checked again below.
+    const personaTurn = persona && currentState === "time_wasted" ? personaContext(events) : null;
+    const tactic = personaTurn
+      ? nextTactic(personaTurn.previousReplies.at(-1) ?? null, personaTurn.turnIndex)
+      : undefined;
+    geminiResult = await callGemini(household.family_name, history, speechResult, persona, aiTrace, tactic);
     logAITurn({ ok: true, ms: Date.now() - aiStart, model: aiTrace.model, retry: aiTrace.retry });
   } catch (err) {
     if (err instanceof GeminiUnavailableError) {
@@ -558,13 +582,14 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     call.payment_method ??
     null;
 
-  // Claimed identity: the AI's value, else the one already stored, else a name
-  // found in this line. Words that are not names ("in trouble") are dropped
-  // (audit fix #11b). Null when there is no clean name.
+  // Claimed identity (lib/claimed-identity.ts): only from an explicit claim. The
+  // value already stored, else what this line claims ("this is your grandson",
+  // "from the CRA", "it's Emma"), else the AI's value when the caller really said
+  // it. "I am still waiting" and "I'm in trouble" claim nothing: null, shown as Unknown.
   const claimedIdentity =
-    cleanClaimedName(geminiResult?.claimed_identity) ??
-    cleanClaimedName(call.claimed_identity) ??
-    extractClaimedName(speechResult);
+    (isValidIdentity(call.claimed_identity) ? call.claimed_identity : null) ??
+    extractClaimedIdentity(speechResult) ??
+    aiIdentityFromSpeech(geminiResult?.claimed_identity, callerTranscripts);
 
   await updateCall(callSid, {
     risk_score: combined.score,
@@ -642,7 +667,8 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     (await startCallback({
       call,
       household,
-      claimedName: claimedIdentity,
+      // The callback prompt names a person or organisation, never a relationship label.
+      claimedName: cleanClaimedName(claimedIdentity),
     })) === "started";
   const entering = nextState === "time_wasted" && currentState !== "time_wasted";
   const reply = hold
@@ -652,9 +678,11 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
     : highApplies && high.hangup
     ? BLOCK_LINE
     : nextState === "time_wasted"
-    ? ((persona && !usedFallback && geminiResult
-        ? validatePersonaReply(geminiResult.reply)
-        : null) ?? scriptedPersonaLine(events, entering))
+    ? personaReply(
+        events,
+        entering,
+        persona && !usedFallback && geminiResult ? validatePersonaReply(geminiResult.reply) : null,
+      )
     : ((!usedFallback && geminiResult ? guardAIReply(geminiResult.reply) : null) ??
       // Never re-asks the reason once the caller has given one (callerTranscripts
       // already holds this turn's line).

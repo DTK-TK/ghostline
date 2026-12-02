@@ -35,6 +35,22 @@ export function initialFollow(lockedId: string | null): FollowState {
   return { shownId: null, lockedId, endedFetches: 0 };
 }
 
+/**
+ * True when the "active call" the server returned is a different call that
+ * started BEFORE the one shown. After a simulation ends, /live asks for the
+ * active call again; an older call that was never closed (an abandoned dev
+ * phone session) must not replace the call the viewer just watched. A newer
+ * call always wins.
+ */
+export function isOlderThanShown(
+  shown: { id: string; startedAt: string } | null,
+  candidate: { id: string; started_at: string },
+): boolean {
+  if (!shown || candidate.id === shown.id) return false;
+  const a = Date.parse(candidate.started_at);
+  const b = Date.parse(shown.startedAt);
+  return Number.isFinite(a) && Number.isFinite(b) && a < b;
+}
 /** What to do after a successful fetch. `call` is null when there is no active call. */
 export function stepFollow(
   prev: FollowState,

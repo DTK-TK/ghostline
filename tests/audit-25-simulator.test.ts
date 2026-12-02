@@ -198,7 +198,8 @@ describe("scenario data", () => {
     expect(SCENARIOS.grandparent!.lines.length).toBe(5);
     expect(SCENARIOS.cra!.lines.length).toBe(5);
     expect(SCENARIOS.bank!.lines.length).toBe(5);
-    expect(SCENARIOS.doctor!.lines.length).toBe(2);
+    // The fixture's two lines plus a closing one, so the call completes on its own (see doctor-scenario.test.ts).
+    expect(SCENARIOS.doctor!.lines.length).toBe(3);
     expect(SCENARIOS.grandparent!.lines[0]).toMatchObject({ callbackAnswer: "denied" });
     expect(SCENARIOS.grandchild!.lines[0]).toMatchObject({ callbackAnswer: "confirmed" });
   });
