@@ -8,10 +8,5 @@ export const metadata: Metadata = { title: "Live | Ghostline" };
 export const dynamic = "force-dynamic";
 
 export default function LivePage() {
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Live call</h1>
-      <LiveCall simulator={simulatorEnabled() ? { scenarios: listScenarios() } : null} />
-    </div>
-  );
+  return <LiveCall simulator={simulatorEnabled() ? { scenarios: listScenarios() } : null} />;
 }

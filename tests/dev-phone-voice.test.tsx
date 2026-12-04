@@ -157,9 +157,10 @@ describe("input bar rendering", () => {
 
   it("always shows the text box and Send, with Talk when voice is supported", () => {
     const out = html();
-    expect(out).toContain('aria-label="Caller speech input"');
+    expect(out).toMatch(/<label for="say"[^>]*>What the caller says<\/label>/);
+    expect(out).toContain('id="say"');
     expect(out).toContain(">Send<");
-    expect(out).toContain(">Talk<");
+    expect(out).toContain('aria-label="Talk"');
   });
 
   it("unsupported browser: shows the type-instead message, hides Talk, keeps text box and Send", () => {
@@ -170,15 +171,16 @@ describe("input bar rendering", () => {
     expect(MSG_UNSUPPORTED).toBe(
       "Voice input isn't supported in this browser - type instead (Chrome or Edge support voice).",
     );
-    expect(out).not.toContain(">Talk<");
-    expect(out).toContain('aria-label="Caller speech input"');
+    expect(out).not.toContain('aria-label="Talk"');
+    expect(out).toMatch(/<label for="say"[^>]*>What the caller says<\/label>/);
+    expect(out).toContain('id="say"');
     expect(out).toContain(">Send<");
   });
 
   it("before detection finishes (null) it shows neither the message nor Talk", () => {
     const out = html({ voiceSupported: null });
     expect(out).not.toContain("Voice input");
-    expect(out).not.toContain(">Talk<");
+    expect(out).not.toContain('aria-label="Talk"');
   });
 
   it("shows the live interim transcript while listening", () => {

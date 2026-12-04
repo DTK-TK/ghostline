@@ -1,0 +1,58 @@
+/* Values copied 1:1 from docs/design/redesign/Live.dc.html */
+.root { display: flex; flex-direction: column; gap: 28px; }
+.top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; }
+.titleCol { display: flex; flex-direction: column; gap: 8px; }
+.h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.03em; }
+.status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #8a8a8a; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; }
+.dotEnded { background: #525252; }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.select { min-height: 44px; padding: 0 12px; border-radius: 8px; background: #0a0a0a; color: #e5e5e5; border: 1px solid #262626; font: inherit; font-size: 15px; }
+.button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 0; background: #fafafa; color: #0a0a0a; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.button:disabled { opacity: .5; cursor: default; }
+.note { font-size: 14px; color: #8a8a8a; }
+.noteError { color: #f87171; }
+.cols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.aside { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.riskCard { padding: 28px; border-radius: 14px; border: 1px solid #262626; background: #0f0f0f; display: flex; flex-direction: column; gap: 18px; }
+.claim { font-size: 14px; color: #8a8a8a; }
+.claimWho { color: #e5e5e5; }
+.riskTitle { font-size: 56px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+.meter { display: flex; flex-direction: column; gap: 8px; }
+.track { height: 6px; border-radius: 3px; background: #1f1f1f; overflow: hidden; }
+.fill { height: 100%; border-radius: 3px; }
+.scoreRow { display: flex; justify-content: space-between; font-family: var(--font-jetbrains), 'JetBrains Mono', monospace; font-size: 13px; color: #8a8a8a; }
+.scoreVal { color: #e5e5e5; }
+.wasted { display: flex; justify-content: space-between; padding-top: 16px; border-top: 1px solid #1f1f1f; font-size: 15px; }
+.wastedLabel { color: #8a8a8a; }
+.wastedVal { font-family: var(--font-jetbrains), 'JetBrains Mono', monospace; color: #e5e5e5; }
+.timeline { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 20px 1fr; gap: 14px; padding-bottom: 20px; }
+.stepLast { padding-bottom: 0; }
+.stepDot { width: 9px; height: 9px; margin: 6px 0 0 5px; border-radius: 50%; }
+.stepDotPending { border: 1px solid #525252; box-sizing: border-box; }
+.stepText { display: flex; flex-direction: column; gap: 2px; }
+.stepTitle { font-weight: 500; }
+.stepTitlePending { font-weight: 500; color: #a3a3a3; }
+.stepDetail { font-size: 14px; color: #8a8a8a; }
+.main { flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+.transcript { border-radius: 14px; border: 1px solid #262626; background: #0f0f0f; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+.transcriptTitle { font-size: 14px; color: #8a8a8a; margin-bottom: 4px; }
+.scroll { display: flex; flex-direction: column; gap: 12px; max-height: 520px; overflow-y: auto; }
+.bubble { max-width: 78%; padding: 11px 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.caller { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: #1d4ed8; color: #fff; }
+.ghost { align-self: flex-start; border-radius: 16px 16px 16px 4px; background: #1f1f1f; }
+.empty { font-size: 15px; color: #8a8a8a; }
+.why { display: flex; flex-direction: column; }
+.whyTitle { font-size: 14px; color: #8a8a8a; margin-bottom: 12px; }
+.reason { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid #1f1f1f; font-size: 15px; }
+.reasonLast { border-bottom: 1px solid #1f1f1f; }
+.reasonDetail { color: #8a8a8a; }
+.report { align-self: flex-start; margin-top: 16px; font-size: 15px; color: #e5e5e5; }
+.notice { font-size: 14px; color: #8a8a8a; }
+@media (prefers-reduced-motion: reduce) {
+  .scroll { scroll-behavior: auto; }
+}
+/* Empty live region: stays in the DOM for screen readers, takes no flex gap. */
+.note:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

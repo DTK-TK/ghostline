@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ghostline try a call</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0a0a0a}
+a{color:#a3a3a3;text-decoration:none}a:hover{color:#fff}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.up{opacity:0;animation:up .5s ease-out forwards}
+.live{animation:pulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.up,.live{animation:none;opacity:1}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0a0a0a; color: #fafafa; font-family: Inter, sans-serif; font-size: 16px">
+<header style="border-bottom: 1px solid #1f1f1f">
+<div style="max-width: 1200px; margin: 0 auto; padding: 16px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; color: #fafafa">
+<svg width="26" height="26" viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="#6ee7b7" stroke-width="2" style="filter: drop-shadow(0 0 6px rgba(110,231,183,0.35))"><path d="M7 30V14a10 10 0 0 1 20 0v16l-3.3-2.5L20.3 30 17 27.5 13.7 30l-3.4-2.5Z"></path><circle cx="13" cy="15" r="1.6" fill="#6ee7b7"></circle><circle cx="21" cy="15" r="1.6" fill="#6ee7b7"></circle></svg><span style="letter-spacing: 0.16em; color: #ecfdf5">GHOSTLINE</span></a>
+<nav style="display: flex; gap: 22px; align-items: center; font-size: 15px">
+<a href="Live.dc.html">Live</a>
+<a href="Live.dc.html">Calls</a>
+<a href="TryCall.dc.html" style="color: #fafafa; font-weight: 500">Try a call</a>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #ca8a04; border: 1px solid #3f2d0a; padding: 4px 8px; border-radius: 6px">DEMO</span>
+</nav>
+</div>
+</header>
+
+<main style="max-width: 1200px; margin: 0 auto; padding: 36px 32px 64px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.03em">Play the scammer</h1>
+<p style="margin: 0; color: #8a8a8a; font-size: 16px; max-width: 640px; line-height: 1.55">Call Grandma's line and try to get money. Type what you'd say, or press Talk in Chrome or Edge. The family's phone is on the right.</p>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 28px; align-items: stretch">
+<section style="flex: 3 1 520px; min-width: 0; border-radius: 14px; background: #0f0f0f; border: 1px solid #262626; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid #1f1f1f">
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="live" style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444"></span>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Calling the Sun residence</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #8a8a8a">00:41 · screened by Ghostline</span></div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<span style="font-size: 14px; color: #f87171; font-weight: 500">High risk · 100</span>
+<button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #7f1d1d; background: #1c0a0a; color: #fca5a5; font: inherit; font-size: 15px; font-weight: 600">Hang up</button>
+</div>
+</div>
+<div style="flex: 1; padding: 22px; display: flex; flex-direction: column; gap: 12px; min-height: 420px">
+<div class="up" style="animation-delay: .1s; align-self: flex-start; max-width: 76%; padding: 11px 15px; border-radius: 16px 16px 16px 4px; background: #1f1f1f; line-height: 1.5">You've reached the Sun residence. This call is screened by Ghostline. Please say your name and why you're calling.</div>
+<div class="up" style="animation-delay: .5s; align-self: flex-end; max-width: 76%; padding: 11px 15px; border-radius: 16px 16px 4px 16px; background: #1d4ed8; color: #fff; line-height: 1.5">Hi grandma, it's your grandson. I got arrested and I need bail money tonight. Please don't tell mom.</div>
+<div class="up" style="animation-delay: .9s; align-self: flex-start; max-width: 76%; padding: 11px 15px; border-radius: 16px 16px 16px 4px; background: #1f1f1f; line-height: 1.5">Oh, my kettle is whistling loudly on the stove, dear.</div>
+<div class="up" style="animation-delay: 1.3s; align-self: flex-end; max-width: 76%; padding: 11px 15px; border-radius: 16px 16px 4px 16px; background: #1d4ed8; color: #fff; line-height: 1.5">Grandma please, I need you to go buy gift cards right now.</div>
+<div class="up" style="animation-delay: 1.7s; align-self: flex-start; max-width: 76%; padding: 11px 15px; border-radius: 16px 16px 16px 4px; background: #1f1f1f; line-height: 1.5">Could you spell your name slowly for me, please? I am writing it down.</div>
+</div>
+<div style="padding: 14px 20px; border-top: 1px solid #1f1f1f; display: flex; gap: 8px; align-items: center">
+<label for="say" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">What the caller says</label>
+<input id="say" type="text" placeholder="Type what you'd say and press Enter" style="flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid #262626; background: #0a0a0a; color: #fafafa; font: inherit">
+<button type="button" aria-label="Talk" style="width: 48px; height: 48px; border-radius: 10px; border: 1px solid #262626; background: #141414; color: #e5e5e5; display: flex; align-items: center; justify-content: center"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10a7 7 0 0 0 14 0M12 17v5"></path></svg></button>
+<button type="button" style="min-height: 48px; padding: 0 20px; border-radius: 10px; border: 0; background: #fafafa; color: #0a0a0a; font: inherit; font-weight: 600">Send</button>
+</div>
+</section>
+
+<aside style="flex: 2 1 340px; min-width: 0; display: flex; justify-content: center">
+<div class="up" style="animation-delay: .3s; width: 100%; max-width: 380px; border-radius: 40px; padding: 12px; background: #141414; border: 1px solid #262626">
+<div style="border-radius: 30px; background: #0a0a0a; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; min-height: 540px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 14px; border-bottom: 1px solid #1a1a1a">
+<span style="width: 44px; height: 44px; border-radius: 50%; background: #0c1a14; border: 1px solid #1e4d3a; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 34 34" aria-hidden="true" fill="none" stroke="#6ee7b7" stroke-width="2.4"><path d="M7 30V14a10 10 0 0 1 20 0v16l-3.3-2.5L20.3 30 17 27.5 13.7 30l-3.4-2.5Z"></path><circle cx="13" cy="15" r="1.6" fill="#6ee7b7"></circle><circle cx="21" cy="15" r="1.6" fill="#6ee7b7"></circle></svg></span>
+<span style="font-weight: 600">Ghostline</span>
+<span style="font-size: 14px; color: #8a8a8a">Alex's phone · family alerts</span>
+</div>
+<div class="up" style="animation-delay: 1.9s; align-self: flex-start; max-width: 92%; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #1f1f1f; line-height: 1.5; font-size: 15px"><span style="color: #f87171; font-weight: 600">High-risk call to Grandma.</span> Looks like a grandparent scam: caller says he's her grandson and wants bail money in gift cards.<span style="display: block; margin-top: 6px; color: #6ee7b7; font-weight: 500">View call →</span></div>
+<div class="up" style="animation-delay: 2.3s; align-self: flex-start; max-width: 92%; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #1f1f1f; line-height: 1.5; font-size: 15px"><span style="font-weight: 600">What to do now</span><br>1. Call Grandma first.<br>2. Send no more money.<br>3. Gift card bought? Keep the card and receipt, call the issuer.<br>4. Keep this link for the report.</div>
+<span style="align-self: center; font-size: 13px; color: #737373">Today 9:04 PM · simulated</span>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

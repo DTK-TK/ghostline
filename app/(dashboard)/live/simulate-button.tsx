@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { NativeSelect } from "@/components/ui/native-select";
+import s from "./live.module.css";
 import { describeRefusal, secondsLeft, waitMessage } from "@/lib/simulator/wait";
 
 export const STEP_DELAY_MS = 1500;
@@ -154,42 +153,34 @@ export function SimulateButton({
   const busy = phase === "running";
 
   return (
-    <div className="flex flex-wrap items-center gap-3 text-base">
-      <Badge variant="outline" className="h-auto px-3 py-1 text-base">
-        SIMULATED
-      </Badge>
-      <label htmlFor="scenario" className="sr-only">
+    <div className={s.controls}>
+      <label htmlFor="scenario" className={s.srOnly}>
         Scenario
       </label>
-      <NativeSelect
+      <select
         id="scenario"
-        className="w-auto min-w-64"
+        className={s.select}
         value={scenarioId}
         disabled={busy}
         onChange={(e) => setScenarioId(e.target.value)}
       >
-        {scenarios.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.label}
+        {scenarios.map((sc) => (
+          <option key={sc.id} value={sc.id}>
+            {sc.label}
           </option>
         ))}
-      </NativeSelect>
-      <Button
+      </select>
+      <button
         type="button"
-        className="h-9 px-4 text-base"
+        className={s.button}
         disabled={busy || !scenarioId || phase === "waiting"}
         onClick={onClick}
       >
         Simulate a call
-      </Button>
-      <span
-        role="status"
-        aria-live="polite"
-        className={phase === "error" ? "text-red-500" : phase === "waiting" ? "font-medium text-amber-600" : "text-muted-foreground"}
-      >
+      </button>
+      <span role="status" aria-live="polite" className={`${s.note} ${phase === "error" ? s.noteError : ""}`}>
         {progress}
       </span>
-
       <Dialog open={confirmOpen} onOpenChange={(open) => (open ? undefined : decline())}>
         <DialogContent>
           <DialogHeader>

@@ -21,7 +21,7 @@ export default async function CallDetailsPage({ params }: { params: Promise<{ id
   // "Viewed" is a no-op for now: the unread dot is deferred (task 13).
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Call details</h1>
+      <h1 className="m-0 text-[28px] font-semibold tracking-[-0.03em]">Call details</h1>
       <CallDetails callId={id} initial={result.body} />
     </div>
   );

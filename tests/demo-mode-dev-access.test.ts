@@ -32,7 +32,10 @@ vi.mock("@/lib/db", async (orig) => {
   return {
     ...actual,
     adminDb: () => ({
-      from: () => ({ select: () => ({ order: () => ({ limit: async () => ({ data: h.rows, error: null }) }) }) }),
+      from: (table: string) =>
+        table === "family_members"
+          ? { select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) }
+          : { select: () => ({ order: () => ({ limit: async () => ({ data: h.rows, error: null }) }) }) },
     }),
     getCallEvents: vi.fn(),
     getCallBySid: vi.fn(),
@@ -190,8 +193,10 @@ describe("/dev/phone page", () => {
   });
   it("renders with the cookie and passes only the masked senior number to the browser", async () => {
     h.cookieValue = authCookie().split("=")[1];
-    const element = (await DevPhonePage()) as { props: unknown; type: (p: unknown) => unknown };
-    element.type(element.props); // run the mocked client to capture its props
+    // The page wraps the client in <AppShell>: run the mocked client child to capture its props.
+    const shell = (await DevPhonePage()) as { props: { children: { props: unknown; type: (p: unknown) => unknown } } };
+    const element = shell.props.children;
+    element.type(element.props);
     expect(rows()).toHaveLength(1);
     expect(rows()[0]!.senior_phone).toBe("***0123");
     expect(JSON.stringify(h.clientProps)).not.toContain("4165550123");

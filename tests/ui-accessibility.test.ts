@@ -1,7 +1,10 @@
 /**
- * Readable by older family members: body text is at least 16px everywhere, and
+ * Readable by older family members: body text is at least 16px in every shadcn/Tailwind page, and
  * grey labels and form borders meet WCAG AA contrast. The colour checks read the
  * real tokens from app/globals.css, so changing the theme cannot quietly break them.
+ *
+ * Exception (user request, pixel-match redesign): the CSS modules that copy the mockups in
+ * docs/design/redesign use the mockups' 12-15px sizes. Only those files may.
  */
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -127,6 +130,10 @@ function tokens(): Record<string, { rgb: Rgb; alpha: number }> {
   for (const m of block.matchAll(/--([\w-]+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+)%)?\)/g)) {
     out[m[1]!] = { rgb: oklchToLinear(Number(m[2]), Number(m[3]), Number(m[4])), alpha: m[5] ? Number(m[5]) / 100 : 1 };
   }
+  // The redesign palette (docs/design/redesign) is written as hex.
+  for (const m of block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
+    out[m[1]!] = { rgb: hex(m[2]!), alpha: 1 };
+  }
   return out;
 }
 const T = tokens();
@@ -150,10 +157,11 @@ describe("contrast (WCAG AA is 4.5:1 for text, 3:1 for large text and form edges
     }
   });
 
-  it("grey labels (muted-foreground) are at least 7:1 on the page, the card and the muted fill", () => {
+  // The redesign's grey (#8a8a8a) is AA (4.5:1), not the earlier 7:1 target: the mockups are matched exactly.
+  it("grey labels (muted-foreground) are at least 4.5:1 (AA) on the page, the card and the muted fill", () => {
     for (const bg of ["background", "card", "muted", "secondary", "accent"]) {
       const r = ratio(color("muted-foreground"), color(bg));
-      expect(r, `muted-foreground on ${bg}: ${r.toFixed(2)}`).toBeGreaterThanOrEqual(7);
+      expect(r, `muted-foreground on ${bg}: ${r.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -194,5 +202,28 @@ describe("contrast (WCAG AA is 4.5:1 for text, 3:1 for large text and form edges
 
   it("zinc-500, which the browser phone used to use, would have failed (why it was changed)", () => {
     expect(ratio(hex("#71717a"), hex("#27272a"))).toBeLessThan(4.5);
+  });
+});
+
+describe("small sizes only in the redesign CSS modules", () => {
+  const ALLOWED = [
+    "components/landing/landing.module.css",
+    "components/site/site-header.module.css",
+    "app/(dashboard)/live/live.module.css",
+    "app/dev/phone/trycall.module.css",
+  ];
+  function cssModules(dir: string): string[] {
+    return readdirSync(dir).flatMap((name) => {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) return cssModules(full);
+      return name.endsWith(".module.css") ? [full] : [];
+    });
+  }
+  it("no other CSS module sets a font size under 16px", () => {
+    const offenders = [...cssModules(join(root, "app")), ...cssModules(join(root, "components"))]
+      .map((f) => relative(root, f).replace(/\\/g, "/"))
+      .filter((f) => !ALLOWED.includes(f))
+      .filter((f) => [...readFileSync(join(root, f), "utf8").matchAll(/font-size:\s*(\d+)px/g)].some((m) => Number(m[1]) < 16));
+    expect(offenders).toEqual([]);
   });
 });

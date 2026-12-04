@@ -5,23 +5,25 @@
 
 /* Ghostline is always dark. The `dark` class is set on <html> in layout.tsx. */
 :root {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
+  /* The redesign palette (docs/design/redesign). The three mockup pages use their own exact values; these
+     tokens carry the same colours to /calls, /reports/[id] and /unlock. */
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #0f0f0f;
+  --card-foreground: #fafafa;
+  --popover: #0f0f0f;
+  --popover-foreground: #fafafa;
+  --primary: #fafafa;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #fafafa;
+  --muted: #1f1f1f;
   /* Grey labels: 7.6:1 on the muted fill, 9.0:1 on the card and 9.9:1 on the page (WCAG AA needs 4.5:1). tests/ui-accessibility.test.ts checks it. */
-  --muted-foreground: oklch(0.78 0 0);
-  --accent: oklch(0.269 0 0);
+  --muted-foreground: #8a8a8a;
+  --accent: #1f1f1f;
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --border: #262626;
   /* Form field edges need 3:1 against the page and the card (WCAG 1.4.11); 15% white was only about 1.5:1 (40% gives 3.8:1). */
   --input: oklch(1 0 0 / 40%);
   --ring: oklch(0.556 0 0);
@@ -54,8 +56,8 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), Inter, sans-serif;
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", monospace;
 }
 
 /* Print is white with black text: remap the theme tokens, so every
@@ -76,6 +78,74 @@
   }
 }
 
+/* ------------------------------------------------------------------ *
+ * Pixel-exact pages (Landing, Live, Try a call): docs/design/redesign
+ *
+ * The mockups have no CSS reset: browser defaults apply, so boxes are
+ * content-box and line-height is "normal". Tailwind's reset changes both, so
+ * the exact pages opt out of it with .gl-exact and copy the mockup values
+ * in CSS modules (landing, live, try-call, site-header).
+ * ------------------------------------------------------------------ */
+.gl {
+  min-height: 100vh;
+  background: #0a0a0a;
+  color: #fafafa;
+  font-family: var(--font-inter), Inter, sans-serif;
+  font-size: 16px;
+}
+.gl-exact,
+.gl-exact *,
+.gl-exact *::before,
+.gl-exact *::after {
+  box-sizing: content-box;
+  border-color: currentColor;
+}
+/* Browser defaults the mockups rely on: buttons and selects are border-box. */
+.gl-exact :where(button, select, input[type="button"], input[type="submit"], input[type="reset"]) {
+  box-sizing: border-box;
+}
+.gl-exact {
+  line-height: normal;
+}
+
+/* Live and Try a call */
+@keyframes up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fill {
+  from { width: 0; }
+  to { width: var(--w, 100%); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+.up { opacity: 0; animation: up .5s ease-out forwards; }
+.bar { animation: fill 1.4s cubic-bezier(.2, .7, .2, 1) forwards; }
+.live { animation: pulse 1.6s ease-in-out infinite; }
+
+/* Landing (its own, slower and longer-travelling "up") */
+@keyframes up-landing {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 900; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+.up-landing { opacity: 0; animation: up-landing .7s cubic-bezier(.2, .7, .2, 1) forwards; }
+.wave { stroke-dasharray: 900; animation: draw 2.4s ease-out forwards; }
+.caret { animation: blink 1s step-end infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .up, .up-landing, .bar, .live, .wave, .caret { animation: none; opacity: 1; stroke-dashoffset: 0; }
+  .bar { width: var(--w, 100%); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -86,5 +156,6 @@
   }
   body {
     @apply bg-background text-foreground font-sans text-base;
+    margin: 0;
   }
 }

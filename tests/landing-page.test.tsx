@@ -11,7 +11,6 @@ import { NextRequest } from "next/server";
 
 import Home from "@/app/page";
 import UnlockPage from "@/app/unlock/page";
-import { CALL_FLOW } from "@/components/landing/call-flow";
 import { JUDGE_PASSCODE, showJudgePasscode } from "@/lib/demo-mode";
 import { GITHUB_URL } from "@/lib/links";
 import { DASHBOARD_COOKIE, deriveToken } from "@/lib/dashboard-auth";
@@ -25,91 +24,73 @@ const text = (html: string) =>
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe("landing page", () => {
+describe("landing page (docs/design/redesign/Landing.dc.html)", () => {
   const html = () => renderToStaticMarkup(createElement(Home));
-
-  it('has the hero "GHOSTLINE - the answering machine that haunts scammers"', () => {
+  it('has the hero "The answering machine, resurrected."', () => {
     const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html())![1]!;
-    expect(text(h1)).toBe("GHOSTLINE - the answering machine that haunts scammers");
+    expect(text(h1)).toBe("The answering machine, resurrected.");
   });
-
-  it("has the one-line pitch", () => {
-    expect(text(html())).toContain("Grandma installs nothing. Ghostline screens every unknown call before she picks up.");
+  it("has the eyebrow and the pitch", () => {
+    const t = text(html());
+    expect(t).toContain("KIROWEEN 2026 / RESURRECTION");
+    expect(t).toContain("Ghostline screens every unknown call before Grandma picks up");
+    expect(t).toContain("She installs nothing.");
   });
-
-  it("shows the five steps in order, with an icon each", () => {
+  it("shows the five checks in order", () => {
+    const t = text(html());
+    const order = ["01 Screen", "02 Safe word", "03 Callback", "04 Stall", "05 Alert"].map((s) => t.indexOf(s));
+    expect(order.every((i) => i >= 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+    expect(t).toContain("Every unknown call, five checks.");
+  });
+  it("has the header with the ghost logo and GHOSTLINE", () => {
     const out = html();
-    const titles = [...out.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3>/g)].map((m) => text(m[1]!));
-    expect(titles).toEqual([
-      "Screen",
-      "Safe word",
-      "Callback to the real grandchild",
-      "Time-waster grandma",
-      "Family alert + fraud report",
-    ]);
-    expect(CALL_FLOW.map((s) => s.title)).toEqual(titles);
-    const list = /<ol[\s\S]*?<\/ol>/.exec(out)![0];
-    const items = list.split(/<li[\s>]/).slice(1); // not "<li": that also matches the SVG <line> element
-    expect(items).toHaveLength(5);
-    for (const item of items) expect(item).toMatch(/<svg[^>]*aria-hidden="true"/); // icon, hidden from screen readers
+    expect(out).toMatch(/<header[\s\S]*<svg[^>]*aria-hidden="true"[\s\S]*GHOSTLINE/);
+    expect(out).toContain('href="#how"');
   });
-
-  it("the steps say Press 1 and Press 2 the way the real prompt does", () => {
-    expect(CALL_FLOW[2]!.text).toContain("Press 1 means it is not them. Press 2 means it is.");
-  });
-
   it('has a "Try the live demo" button that goes to /unlock', () => {
-    expect(html()).toMatch(/<a[^>]*href="\/unlock"[^>]*>Try the live demo<\/a>/);
+    expect(html()).toMatch(/<a[^>]*href="\/unlock"[^>]*>Try the live demo<svg/);
   });
-
   it("the footer links to the GitHub repository", () => {
     expect(GITHUB_URL).toBe("https://github.com/DTK-TK/ghostline");
     const out = html();
-    expect(out).toMatch(/<footer[\s\S]*<a[^>]*href="https:\/\/github\.com\/DTK-TK\/ghostline"[^>]*>[^<]*GitHub<\/a>/);
+    expect(out).toMatch(/<footer[\s\S]*<a[^>]*href="https:\/\/github\.com\/DTK-TK\/ghostline"[^>]*>github\.com\/DTK-TK\/ghostline<\/a>/);
     expect(out).toContain('rel="noopener noreferrer"');
   });
-
   it("is a page, not a redirect: it renders and never calls redirect()", () => {
     expect(() => html()).not.toThrow();
     expect(readFileSync(join(root, "app/page.tsx"), "utf8")).not.toMatch(/redirect\(/);
   });
-
   it("holds no data: no phone numbers and no secrets", () => {
     const out = html();
     expect(out).not.toMatch(/\+\d{10,}/);
     expect(out).not.toMatch(/sb_secret_|eyJ[A-Za-z0-9_-]{20,}/);
   });
 });
-
-describe('the "Judges: passcode" line', () => {
+describe('the "Passcode" line', () => {
   const html = () => renderToStaticMarkup(createElement(Home));
-
   it("shows on the judging site (demo mode with the demo passcode)", () => {
     vi.stubEnv("DEMO_MODE", "true");
     vi.stubEnv("DASHBOARD_PASSCODE", JUDGE_PASSCODE);
     expect(JUDGE_PASSCODE).toBe("ghost-demo-2026");
-    expect(text(html())).toContain("Judges: passcode ghost-demo-2026");
+    expect(text(html())).toContain("Passcode ghost-demo-2026");
   });
-
   it("never shows when demo mode is off, even with the same passcode", () => {
     vi.stubEnv("DEMO_MODE", "");
     vi.stubEnv("DASHBOARD_PASSCODE", JUDGE_PASSCODE);
-    expect(text(html())).not.toContain("Judges");
+    expect(html()).not.toContain("judge-passcode");
     expect(text(html())).not.toContain(JUDGE_PASSCODE);
   });
-
   it("never prints a different, real passcode: it only appears if the passcode IS the demo one", () => {
     vi.stubEnv("DEMO_MODE", "true");
     vi.stubEnv("DASHBOARD_PASSCODE", "my-family-secret-9");
     const out = html();
-    expect(out).not.toContain("Judges");
+    expect(out).not.toContain("judge-passcode");
     expect(out).not.toContain("my-family-secret-9");
     expect(showJudgePasscode({ DEMO_MODE: "true", DASHBOARD_PASSCODE: "" })).toBe(false);
     expect(showJudgePasscode({ DEMO_MODE: "true" })).toBe(false);
   });
-});
-
-describe("/unlock", () => {
+});describe("/unlock", () => {
   async function render(searchParams: { next?: string; error?: string } = {}) {
     const el = await UnlockPage({ searchParams: Promise.resolve(searchParams) });
     return renderToStaticMarkup(el);

@@ -10,7 +10,7 @@ export default async function CallsPage() {
   const initial = await loadCallsPage();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Calls</h1>
+      <h1 className="m-0 text-[28px] font-semibold tracking-[-0.03em]">Calls</h1>
       <CallsTable initial={initial} />
     </div>
   );

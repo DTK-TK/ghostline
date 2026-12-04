@@ -1,0 +1,55 @@
+/* The app header of Live.dc.html and TryCall.dc.html, value for value. */
+.header {
+  border-bottom: 1px solid #1f1f1f;
+}
+.inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 16px;
+  color: #fafafa;
+  text-decoration: none;
+}
+.logoText {
+  letter-spacing: 0.16em;
+  color: #ecfdf5;
+}
+.nav {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  font-size: 15px;
+}
+.link {
+  color: #a3a3a3;
+  text-decoration: none;
+}
+.link:hover {
+  color: #fff;
+}
+/* The current page: white and medium weight, no hover change (inline style in the mockup). */
+.current {
+  color: #fafafa;
+  font-weight: 500;
+  text-decoration: none;
+}
+.demo {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: #ca8a04;
+  border: 1px solid #3f2d0a;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+@media print { .header { display: none; } }

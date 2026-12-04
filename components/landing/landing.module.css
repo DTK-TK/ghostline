@@ -1,0 +1,236 @@
+/* Landing.dc.html, value for value. Mockup default for links on this page: #e5e5e5. */
+.mono {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+}
+
+/* header */
+.header {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  color: #e5e5e5;
+  text-decoration: none;
+}
+.logoText {
+  letter-spacing: 0.16em;
+  color: #ecfdf5;
+}
+.nav {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  font-size: 15px;
+}
+.navLink {
+  color: #a3a3a3;
+  text-decoration: none;
+}
+.navCta {
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #0a0a0a;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* hero */
+.hero {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 96px 32px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 22px;
+}
+.eyebrow {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: #737373;
+}
+.title {
+  margin: 0;
+  font-size: 72px;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  max-width: 860px;
+}
+.titleDim {
+  color: #737373;
+}
+.lead {
+  margin: 0;
+  max-width: 560px;
+  font-size: 19px;
+  line-height: 1.6;
+  color: #a3a3a3;
+}
+.ctaRow {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  background: #fafafa;
+  color: #0a0a0a;
+  font-weight: 600;
+  text-decoration: none;
+}
+.passcode {
+  font-size: 14px;
+  color: #737373;
+}
+.passcodeValue {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  color: #d4d4d4;
+}
+
+/* the incoming-call preview */
+.previewSection {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 32px 96px;
+}
+.previewCard {
+  border-radius: 14px;
+  border: 1px solid #262626;
+  background: #0f0f0f;
+  overflow: hidden;
+}
+.previewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid #1f1f1f;
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 13px;
+  color: #737373;
+}
+.previewBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dot7 {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+.waveSvg {
+  display: block;
+}
+.log {
+  padding: 8px 18px 20px;
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 14px;
+  line-height: 2;
+  color: #a3a3a3;
+}
+.logRow {
+  display: grid;
+  grid-template-columns: 90px 120px 1fr;
+  gap: 12px;
+}
+.logTime {
+  color: #525252;
+}
+.logValue {
+  color: #e5e5e5;
+}
+.logRisk {
+  color: #f87171;
+}
+.caretMark {
+  color: #fafafa;
+}
+
+/* how it works */
+.how {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 32px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+.h2 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  border-top: 1px solid #262626;
+}
+.step {
+  padding: 24px 20px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.stepNum {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 13px;
+  color: #525252;
+}
+.stepTitle {
+  font-weight: 600;
+}
+.stepText {
+  color: #a3a3a3;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.stat {
+  margin: 0;
+  font-size: 15px;
+  color: #737373;
+}
+
+/* footer */
+.footer {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 32px;
+  border-top: 1px solid #1f1f1f;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 14px;
+  color: #737373;
+}
+.footerLink {
+  color: #737373;
+  text-decoration: none;
+}

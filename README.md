@@ -16,7 +16,7 @@ Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/g
 3. **See a legitimate call stay calm.** Back on **Live**, pick **Legitimate doctor's office** and simulate it. It ends **LOW**, with no alert and no report.
 4. **Play the scammer yourself.** Press **Try a call** in the top bar. Pick the household, press **Call**, and say or type what a scammer would say. Type in the box (Enter sends), or press **Talk** in Chrome or Edge to speak. Claim to be a grandchild and Ghostline asks for the family word: the demo safe word is `pumpkin`. A callback card lets you answer as the family member (Press 1 = not me, Press 2 = it is me).
 
-**Demo mode vs the real thing.** The judging site runs with `DEMO_MODE=true`: a banner says "calls and texts are simulated in your browser", and alert SMS go to a Mock Inbox on the Try a call page instead of real phones. The production build runs on real Twilio phone lines: the voice webhooks are in [`app/api/voice/`](app/api/voice) (incoming, turn, callback, callback-result, hold-check, dial-complete, status), each validating `X-Twilio-Signature`. Both modes run the same conversation engine, scoring and alert code.
+**Demo mode vs the real thing.** The judging site runs with `DEMO_MODE=true`: the header shows a DEMO tag, and alert SMS go to the family phone on the Try a call page instead of real phones. The production build runs on real Twilio phone lines: the voice webhooks are in [`app/api/voice/`](app/api/voice) (incoming, turn, callback, callback-result, hold-check, dial-complete, status), each validating `X-Twilio-Signature`. Both modes run the same conversation engine, scoring and alert code.
 
 ## How it works
 
@@ -102,7 +102,7 @@ The first three are agent prompts that tell Kiro to run the check and report fai
 - Twilio Programmable Voice (TwiML `<Gather input="speech">`, `<Say>`, `<Dial>`) and REST for outbound calls and SMS. Every `<Say>` uses one shared female voice (`Polly.Joanna-Neural`).
 - Google Gemini through `@google/genai`: `gemini-3.5-flash-lite` with one retry on `gemini-3.5-flash`, JSON output validated with zod.
 - Supabase Postgres. Conversation state lives in the database keyed by Twilio CallSid. Row level security is on for every table with no policies.
-- Tailwind CSS 4 and shadcn/ui components, dark theme. Text is at least 16px everywhere and grey labels are at least 7:1 on every surface (WCAG AA asks for 4.5:1); `tests/ui-accessibility.test.ts` computes the contrast from the real theme tokens and fails on any `text-sm` or dim grey.
+- Tailwind CSS 4 and shadcn/ui components, dark theme, Inter and JetBrains Mono. The landing, Live and Try a call pages follow the mockups in `docs/design/redesign/` through CSS modules (12-15px labels there, as designed); every other page keeps text at 16px or more. Grey labels meet WCAG AA (4.5:1); `tests/ui-accessibility.test.ts` computes the contrast from the real theme tokens.
 - Tests: vitest and fast-check (property-based tests).
 - All external services go through `lib/providers`, which has mocks for telephony and AI. Production refuses to start with a mock AI provider.
 
@@ -175,7 +175,7 @@ Deletes the demo household's calls, turns (call events), fraud reports, alert ro
 `DEMO_MODE=true` makes a production deployment a safe public demo:
 - Telephony is simulated (`MockTelephony`): no real calls or SMS. Alert SMS and callback rows go to `mock_messages` and show in the Mock Inbox.
 - `/dev/phone` and `/api/dev/phone/*` are enabled, but only for visitors holding the dashboard passcode cookie (this check applies in every mode). The senior's number is masked.
-- Every page shows the demo banner; the nav has a **Try a call** link.
+- The header shows a **DEMO** tag and a **Try a call** link.
 - `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after), to protect the Gemini free quota. The simulator allows one run per 30 seconds and 50 a day.
 - The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires the passcode, Supabase and Gemini settings. Only the `TWILIO_*` variables become optional.
 

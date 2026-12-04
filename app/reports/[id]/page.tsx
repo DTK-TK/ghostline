@@ -26,6 +26,7 @@ import { safeWordLabel, speakerLabel } from "@/lib/live-format";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import ReportClient from "./report-client";
+import { AppShell } from "@/components/site/app-shell";
 
 export const metadata: Metadata = {
   title: "Fraud report | Ghostline",
@@ -39,13 +40,11 @@ interface PageParams {
 
 export default function ReportPage({ params }: PageParams) {
   return (
-    <Suspense
-      fallback={
-        <main className="mx-auto max-w-3xl p-8 text-base">Loading report...</main>
-      }
-    >
-      <ReportContent params={params} />
-    </Suspense>
+    <AppShell active={null}>
+      <Suspense fallback={<div className="w-full max-w-3xl text-base">Loading report...</div>}>
+        <ReportContent params={params} />
+      </Suspense>
+    </AppShell>
   );
 }
 
@@ -62,7 +61,7 @@ async function ReportContent({ params }: PageParams) {
   const risk = riskDisplay(data.risk_level);
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl space-y-6 p-8 text-base">
+    <div className="w-full max-w-3xl space-y-6 text-base">
       <header className="space-y-4 border-b pb-4">
         {data.is_simulated && (
           <p
@@ -75,7 +74,7 @@ async function ReportContent({ params }: PageParams) {
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="font-mono text-2xl font-bold">Ghostline Fraud Report</h1>
+            <h1 className="m-0 text-[28px] font-semibold tracking-[-0.03em]">Ghostline Fraud Report</h1>
             <p className="mt-1 text-base text-muted-foreground">Report ID: {row.id}</p>
           </div>
           <Badge
@@ -208,7 +207,7 @@ async function ReportContent({ params }: PageParams) {
         </p>
         <p>This report is for your records only. Nothing has been submitted automatically.</p>
       </footer>
-    </main>
+    </div>
   );
 }
 

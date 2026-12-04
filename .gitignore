@@ -46,3 +46,4 @@ next-env.d.ts
 *.local.sql
 # archives of the project folder hold .env.local
 *.zip
+tmp-compare/

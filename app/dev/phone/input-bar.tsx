@@ -1,14 +1,13 @@
 /**
  * app/dev/phone/input-bar.tsx
  *
- * The caller's input row on /dev/phone: a text box and Send button that are
- * always there (Enter sends), plus a Talk button only where the browser has
- * speech recognition. Presentational: all state lives in phone-client.tsx.
- * Uses the shadcn Button and Input at 16px text (ui rule).
+ * The caller's input row on /dev/phone, styled like TryCall.dc.html: a text box
+ * and Send button that are always there (Enter sends), plus an icon Talk button
+ * only where the browser has speech recognition. Presentational: all state
+ * lives in phone-client.tsx.
  */
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { MSG_UNSUPPORTED } from "@/lib/dev-phone/voice-input";
+import s from "./trycall.module.css";
 
 export interface InputBarProps {
   text: string;
@@ -27,9 +26,9 @@ export interface InputBarProps {
 
 export function InputBar(p: InputBarProps) {
   return (
-    <div className="px-4 py-3 bg-zinc-900 border-t border-zinc-800 shrink-0 space-y-2">
+    <>
       {/* Always rendered so screen readers announce changes. */}
-      <p aria-live="polite" data-testid="voice-status" className="min-h-6 text-base text-zinc-300">
+      <p aria-live="polite" data-testid="voice-status" className={s.voiceNote}>
         {p.listening
           ? p.interim
             ? `Hearing: ${p.interim}`
@@ -38,9 +37,14 @@ export function InputBar(p: InputBarProps) {
             ? MSG_UNSUPPORTED
             : p.note}
       </p>
-      <div className="flex items-center gap-2">
-        <Input
+      <div className={s.inputRow}>
+        <label htmlFor="say" className={s.srOnly}>
+          What the caller says
+        </label>
+        <input
+          id="say"
           type="text"
+          className={s.input}
           value={p.text}
           onChange={(e) => p.onTextChange(e.target.value)}
           onKeyDown={(e) => {
@@ -50,31 +54,27 @@ export function InputBar(p: InputBarProps) {
             }
           }}
           disabled={p.sending}
-          className="h-10 flex-1 font-mono text-base"
-          placeholder="Type what the caller says and press Enter"
-          aria-label="Caller speech input"
+          placeholder="Type what you'd say and press Enter"
         />
         {p.voiceSupported === true && (
-          <Button
+          <button
             type="button"
-            variant={p.listening ? "destructive" : "secondary"}
+            aria-label="Talk"
+            aria-pressed={p.listening}
+            className={`${s.talk} ${p.listening ? s.talkOn : ""}`}
             onClick={p.onToggleTalk}
             disabled={p.sending}
-            aria-pressed={p.listening}
-            className="h-10 px-4 text-base"
           >
-            {p.listening ? "Listening... (tap to stop)" : "Talk"}
-          </Button>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <rect x="9" y="2" width="6" height="12" rx="3" />
+              <path d="M5 10a7 7 0 0 0 14 0M12 17v5" />
+            </svg>
+          </button>
         )}
-        <Button
-          type="button"
-          onClick={p.onSend}
-          disabled={p.sending || !p.text.trim()}
-          className="h-10 px-4 text-base"
-        >
+        <button type="button" className={s.send} onClick={p.onSend} disabled={p.sending || !p.text.trim()}>
           {p.sending ? "..." : "Send"}
-        </Button>
+        </button>
       </div>
-    </div>
+    </>
   );
 }

@@ -11,6 +11,7 @@
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import PhoneClient from "./phone-client";
+import { AppShell } from "@/components/site/app-shell";
 import { devPageAccess } from "@/lib/dev-gate";
 import { DASHBOARD_COOKIE, UNLOCK_PATH } from "@/lib/dashboard-auth";
 import { maskPhone } from "@/lib/phone";
@@ -33,17 +34,34 @@ export default async function DevPhonePage() {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-zinc-950 text-white flex items-center justify-center font-mono">
-        <p className="text-red-400">Database error: {error.message}</p>
-      </main>
+      <AppShell active="try">
+        <p style={{ color: "#f87171" }}>Database error: {error.message}</p>
+      </AppShell>
     );
+  }
+
+  // Who gets the alerts per household: the first family member with gets_alerts.
+  const { data: members } = await adminDb()
+    .from("family_members")
+    .select("household_id, name, gets_alerts")
+    .eq("gets_alerts", true)
+    .order("id", { ascending: true });
+  const alertName = new Map<string, string>();
+  for (const m of members ?? []) {
+    if (typeof m.household_id === "string" && typeof m.name === "string" && !alertName.has(m.household_id)) {
+      alertName.set(m.household_id, m.name);
+    }
   }
 
   // Mask on the server: the full number never reaches the browser.
   const households = (data ?? []).map((row) => {
     const h = HouseholdSchema.pick({ id: true, family_name: true, senior_phone: true }).parse(row);
-    return { ...h, senior_phone: maskPhone(h.senior_phone) };
+    return { ...h, senior_phone: maskPhone(h.senior_phone), alert_name: alertName.get(h.id) ?? null };
   });
 
-  return <PhoneClient households={households} />;
+  return (
+    <AppShell active="try">
+      <PhoneClient households={households} />
+    </AppShell>
+  );
 }

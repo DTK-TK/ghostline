@@ -1,7 +1,7 @@
 /**
- * /live: a finished call is labelled "Last call" above the result card instead
- * of a box saying "No active call / Showing the last call below", and the
- * HIGH/LOW label and the score are large.
+ * /live in the redesign (docs/design/redesign/Live.dc.html): a finished call is
+ * shown with "Ended" in the status line, never a "No active call" box. The
+ * RiskMeter (still used by /calls/[id]) keeps its big label and score.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -45,7 +45,7 @@ const call = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const text = (html: string) => html.replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+const text = (html: string) => html.replace(/&#x27;/g, "'").replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const render = () => renderToStaticMarkup(createElement(LiveCall));
 
 beforeEach(() => {
@@ -53,62 +53,63 @@ beforeEach(() => {
   polled.state.events = [];
 });
 
-describe("/live after a call has ended", () => {
+describe("/live after a call has ended (redesign: Live.dc.html)", () => {
   beforeEach(() => {
     polled.state.call = call();
   });
 
-  it('shows a small "Last call" label', () => {
-    const out = render();
-    expect(out).toMatch(/data-testid="last-call-label"[^>]*>\s*Last call\s*</);
-  });
-
-  it('removes the "No active call / Showing the last call below" box', () => {
+  it("says the call ended in the status line, with no extra box", () => {
     const t = text(render());
+    expect(t).toContain("Ended · simulated · ···· 0000");
     expect(t).not.toContain("No active call");
     expect(t).not.toContain("Showing the last call below");
+    expect(t).not.toContain("DEBUG");
+    expect(t).not.toContain("15550100000");
   });
 
-  it("puts the label above the result card (the card with the risk label)", () => {
+  it("the status dot only pulses while a call is in progress", () => {
+    expect(render()).not.toMatch(/class="live /);
+    polled.state.call = call({ ended_at: null, state: "screening" });
+    expect(render()).toMatch(/class="live /);
+  });
+
+  it("shows the result: claim, risk word in its colour, score, transcript and reasons", () => {
     const out = render();
-    expect(out.indexOf('data-testid="last-call-label"')).toBeGreaterThan(-1);
-    expect(out.indexOf('data-testid="last-call-label"')).toBeLessThan(out.indexOf('data-testid="risk-label"'));
-  });
-
-  it("the label is plain text, not a card", () => {
-    const out = render();
-    const label = /<([a-z0-9]+)[^>]*data-testid="last-call-label"/.exec(out)![1];
-    expect(label).toBe("p");
-  });
-
-  it("still shows the result: caller, risk and the rest", () => {
-    const t = text(render());
-    expect(t).toContain("HIGH");
-    expect(t).toContain("Score 90 / 100");
+    const t = text(out);
+    expect(t).toContain("Live call");
+    expect(t).toContain("The caller has not said who they are");
+    expect(t).toContain("High risk");
+    expect(out).toMatch(/color:#f87171[^>]*data-testid="risk-label"/);
+    expect(t).toContain("90 / 100");
     expect(t).toContain("Transcript");
-    expect(t).toContain("Warning signs");
-    expect(t).toContain("SIMULATED");
+    expect(t).toContain("Why it's high risk");
+    expect(t).toContain("Scammer time wasted");
+  });
+
+  it("keeps an accessible meter", () => {
+    const out = render();
+    expect(out).toContain('role="meter"');
+    expect(out).toContain('aria-valuenow="90"');
+    expect(out).toContain('aria-valuetext="High risk, score 90 of 100"');
   });
 });
 
 describe("/live during a call", () => {
-  it('has no "Last call" label while the call is still going', () => {
+  it("says In progress", () => {
     polled.state.call = call({ ended_at: null, state: "screening" });
-    const out = render();
-    expect(out).not.toContain("last-call-label");
-    expect(text(out)).not.toContain("Last call");
-    expect(out).toContain('data-testid="risk-label"');
+    const t = text(render());
+    expect(t).toContain("In progress · simulated");
+    expect(render()).toContain('data-testid="risk-label"');
   });
 });
 
 describe("/live before any call", () => {
-  it("keeps a plain waiting message (there is no last call to label)", () => {
+  it("keeps a plain waiting message", () => {
     const t = text(render());
     expect(t).toContain("Waiting for the next call");
-    expect(t).not.toContain("Last call");
+    expect(t).not.toContain("No active call");
   });
 });
-
 describe("RiskMeter is big", () => {
   const html = (level: "low" | "medium" | "high", score: number) => renderToStaticMarkup(createElement(RiskMeter, { level, score }));
   const classOf = (out: string, testId: string) => new RegExp(`data-testid="${testId}"[^>]*class="([^"]*)"|class="([^"]*)"[^>]*data-testid="${testId}"`).exec(out)!.slice(1).find(Boolean)!;
@@ -151,9 +152,9 @@ describe("RiskMeter is big", () => {
 });
 
 describe("source", () => {
-  it("live-call.tsx no longer has the No active call box for an ended call", () => {
+  it("live-call.tsx has no No active call box and no debug panel", () => {
     const src = readFileSync(join(__dirname, "..", "app/(dashboard)/live/live-call.tsx"), "utf8");
     expect(src).not.toContain("Showing the last call below");
-    expect(src.match(/No active call/g)?.length).toBe(1); // only the never-had-a-call state
+    expect(src).not.toContain("No active call");
   });
 });

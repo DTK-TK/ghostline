@@ -9,7 +9,6 @@
  * so they always agree. Anything other than "true" (any case, surrounding
  * spaces ignored) is off, which keeps the Twilio requirements switched on.
  */
-export const DEMO_BANNER_TEXT = "Demo mode: calls and texts are simulated in your browser.";
 export function isDemoMode(env: Record<string, string | undefined> = process.env): boolean {
   return (env.DEMO_MODE ?? "").trim().toLowerCase() === "true";
 }

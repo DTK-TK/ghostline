@@ -1,0 +1,11 @@
+/* <main> of Live.dc.html and TryCall.dc.html. Only this box is content-box;
+   what is inside opts in (.gl-exact) or stays Tailwind (/calls, /reports). */
+.main {
+  box-sizing: content-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 36px 32px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
