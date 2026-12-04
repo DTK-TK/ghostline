@@ -54,13 +54,11 @@ export function LiveCall({ simulator = null }: { simulator?: { scenarios: Scenar
         </Card>
       ) : (
         <>
+          {/* A finished call is just labelled, not announced in a box saying there is no active call. */}
           {ended ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-xl">No active call</CardTitle>
-              </CardHeader>
-              <CardContent className="text-base text-muted-foreground">Showing the last call below.</CardContent>
-            </Card>
+            <p data-testid="last-call-label" className="text-base font-medium tracking-wide text-muted-foreground uppercase">
+              Last call
+            </p>
           ) : null}
 
           <Card>

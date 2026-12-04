@@ -6,9 +6,14 @@ export function RiskMeter({ level, score }: { level: LiveLevel; score: number })
   const value = clampScore(score);
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className={`text-2xl font-bold ${d.text}`}>{d.label}</span>
-        <span className="text-base">Score {value} / 100</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <span data-testid="risk-label" className={`text-5xl font-bold tracking-tight ${d.text}`}>
+          {d.label}
+        </span>
+        <span data-testid="risk-score" className="text-3xl font-semibold tabular-nums">
+          Score {value}
+          <span className="text-xl font-normal text-muted-foreground"> / 100</span>
+        </span>
       </div>
       <div
         role="meter"
@@ -17,7 +22,7 @@ export function RiskMeter({ level, score }: { level: LiveLevel; score: number })
         aria-valuemax={100}
         aria-valuenow={value}
         aria-valuetext={`${d.label} risk, score ${value} of 100`}
-        className="relative h-4 w-full overflow-hidden rounded-full bg-muted"
+        className="relative h-5 w-full overflow-hidden rounded-full bg-muted"
       >
         <div className={`h-full transition-all ${d.bar}`} style={{ width: `${value}%` }} />
         {RISK_MARKS.map((m) => (

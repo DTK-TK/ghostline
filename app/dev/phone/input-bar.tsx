@@ -50,7 +50,7 @@ export function InputBar(p: InputBarProps) {
             }
           }}
           disabled={p.sending}
-          className="h-10 flex-1 font-mono text-base md:text-base"
+          className="h-10 flex-1 font-mono text-base"
           placeholder="Type what the caller says and press Enter"
           aria-label="Caller speech input"
         />

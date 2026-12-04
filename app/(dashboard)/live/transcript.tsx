@@ -44,7 +44,7 @@ export function Transcript({ lines }: { lines: LiveTranscriptLine[] }) {
         ) : (
           lines.map((l) => (
             <p key={l.id}>
-              <span className="mr-2 font-mono text-sm font-bold">{SPEAKER[l.speaker]}</span>
+              <span className="mr-2 font-mono text-base font-bold">{SPEAKER[l.speaker]}</span>
               {l.text}
             </p>
           ))

@@ -16,12 +16,14 @@
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
+  /* Grey labels: 7.6:1 on the muted fill, 9.0:1 on the card and 9.9:1 on the page (WCAG AA needs 4.5:1). tests/ui-accessibility.test.ts checks it. */
+  --muted-foreground: oklch(0.78 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  /* Form field edges need 3:1 against the page and the card (WCAG 1.4.11); 15% white was only about 1.5:1 (40% gives 3.8:1). */
+  --input: oklch(1 0 0 / 40%);
   --ring: oklch(0.556 0 0);
   --radius: 0.625rem;
 }

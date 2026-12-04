@@ -8,7 +8,7 @@ Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/g
 ## Try it (judges)
 
 - **Live site:** https://ghostline-fmcr.vercel.app
-- **Passcode:** `ghost-demo-2026` (the site asks for it on first visit)
+- **Passcode:** `ghost-demo-2026`. The landing page is public: press **Try the live demo**, then enter it. (The landing page also shows it to judges, on this demo site only.)
 - **Demo safe word:** `pumpkin`
 
 1. **Watch a scam get caught.** Go to **Live**, pick **Grandparent scam**, press **Simulate a call**. Lines arrive about every 1.5 seconds. Watch the risk score climb, the red-flag chips quote the caller's own words, Ghostline ask for the family safe word, the callback check go out to a family member (who says "that is not me"), and then Grandma start stalling the scammer.
@@ -102,7 +102,7 @@ The first three are agent prompts that tell Kiro to run the check and report fai
 - Twilio Programmable Voice (TwiML `<Gather input="speech">`, `<Say>`, `<Dial>`) and REST for outbound calls and SMS. Every `<Say>` uses one shared female voice (`Polly.Joanna-Neural`).
 - Google Gemini through `@google/genai`: `gemini-3.5-flash-lite` with one retry on `gemini-3.5-flash`, JSON output validated with zod.
 - Supabase Postgres. Conversation state lives in the database keyed by Twilio CallSid. Row level security is on for every table with no policies.
-- Tailwind CSS 4 and shadcn/ui components, dark theme.
+- Tailwind CSS 4 and shadcn/ui components, dark theme. Text is at least 16px everywhere and grey labels are at least 7:1 on every surface (WCAG AA asks for 4.5:1); `tests/ui-accessibility.test.ts` computes the contrast from the real theme tokens and fails on any `text-sm` or dim grey.
 - Tests: vitest and fast-check (property-based tests).
 - All external services go through `lib/providers`, which has mocks for telephony and AI. Production refuses to start with a mock AI provider.
 

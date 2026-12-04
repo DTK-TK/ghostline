@@ -422,7 +422,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
       <header className="flex items-center gap-3 px-6 py-3 bg-zinc-900 border-b border-zinc-800 shrink-0">
         <CassetteIcon />
         <span className="font-mono text-xl tracking-widest text-white select-none">GHOSTLINE</span>
-        <span className="ml-1 rounded bg-zinc-700 px-2 py-0.5 text-xs font-mono text-amber-400 uppercase tracking-wider">
+        <span className="ml-1 rounded bg-zinc-700 px-2 py-0.5 text-base font-mono text-amber-400 uppercase tracking-wider">
           dev phone
         </span>
       </header>
@@ -436,7 +436,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
           {/* Setup bar */}
           <div className="flex flex-wrap items-end gap-3 px-4 py-3 bg-zinc-900 border-b border-zinc-800 shrink-0">
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-zinc-400" htmlFor="from-number">
+              <label className="text-base text-zinc-400" htmlFor="from-number">
                 Call from
               </label>
               <input
@@ -445,14 +445,14 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
                 value={fromNumber}
                 onChange={(e) => setFromNumber(e.target.value)}
                 disabled={phase === "active"}
-                className="bg-zinc-800 border border-zinc-700 rounded px-3 py-1.5 text-sm font-mono w-44
+                className="bg-zinc-800 border border-zinc-700 rounded px-3 py-1.5 text-base font-mono w-44
                            disabled:opacity-50 focus:outline-none focus:ring-1 focus:ring-zinc-500"
                 placeholder="+15550009999"
               />
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs text-zinc-400" htmlFor="household-select">
+              <label className="text-base text-zinc-400" htmlFor="household-select">
                 Household
               </label>
               <select
@@ -462,7 +462,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
                   setSelectedHousehold(households.find((h) => h.id === e.target.value) ?? null);
                 }}
                 disabled={phase === "active"}
-                className="bg-zinc-800 border border-zinc-700 rounded px-3 py-1.5 text-sm
+                className="bg-zinc-800 border border-zinc-700 rounded px-3 py-1.5 text-base
                            disabled:opacity-50 focus:outline-none focus:ring-1 focus:ring-zinc-500"
               >
                 {households.length === 0 && <option value="">— no households —</option>}
@@ -479,7 +479,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
                 <button
                   onClick={() => { void handleCall(); }}
                   disabled={!selectedHousehold || sending || households.length === 0}
-                  className="rounded bg-green-600 px-5 py-1.5 text-sm font-semibold text-white
+                  className="rounded bg-green-600 px-5 py-1.5 text-base font-semibold text-white
                              hover:bg-green-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 >
                   📞 Call
@@ -487,7 +487,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
               ) : (
                 <button
                   onClick={handleHangUp}
-                  className="rounded bg-red-700 px-5 py-1.5 text-sm font-semibold text-white
+                  className="rounded bg-red-700 px-5 py-1.5 text-base font-semibold text-white
                              hover:bg-red-600 transition-colors"
                 >
                   🔴 Hang up
@@ -499,7 +499,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
           {/* Chat bubbles */}
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-0">
             {messages.length === 0 && phase === "idle" && (
-              <p className="text-zinc-500 text-sm text-center mt-12">
+              <p className="text-zinc-400 text-base text-center mt-12">
                 Pick a household and press <strong className="text-zinc-300">Call</strong> to begin.
               </p>
             )}
@@ -512,10 +512,10 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
           {/* Callback card */}
           {callbackPending && (
             <div className="mx-4 mb-3 rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 shrink-0">
-              <p className="text-sm font-semibold text-amber-400 mb-1">
+              <p className="text-base font-semibold text-amber-400 mb-1">
                 📲 Callback to {callbackPending}
               </p>
-              <p className="text-xs text-zinc-400 mb-3">
+              <p className="text-base text-zinc-400 mb-3">
                 The caller claims to be this person. How does the family member respond?
               </p>
               <div className="flex gap-2">
@@ -523,7 +523,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
                   <button
                     key={b.digit}
                     onClick={() => { void handleCallbackAnswer(b); }}
-                    className={`flex-1 rounded py-2 text-sm font-semibold text-white transition-colors ${
+                    className={`flex-1 rounded py-2 text-base font-semibold text-white transition-colors ${
                       b.outcome === "denied"
                         ? "bg-red-700 hover:bg-red-600"
                         : b.outcome === "confirmed"
@@ -571,7 +571,7 @@ function ChatBubble({ msg }: { msg: ChatMessage }) {
   if (msg.speaker === "system") {
     return (
       <div className="flex justify-center">
-        <span className="text-xs text-zinc-500 italic px-3 py-1 rounded-full bg-zinc-800/80">
+        <span className="text-base text-zinc-400 italic px-3 py-1 rounded-full bg-zinc-800/80">
           {msg.text}
         </span>
       </div>
@@ -582,13 +582,13 @@ function ChatBubble({ msg }: { msg: ChatMessage }) {
   return (
     <div className={`flex ${isGhostline ? "justify-start" : "justify-end"}`}>
       <div
-        className={`max-w-sm rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+        className={`max-w-sm rounded-2xl px-4 py-2.5 text-base leading-relaxed ${
           isGhostline
             ? "bg-zinc-800 text-zinc-100 rounded-tl-sm"
             : "bg-blue-700 text-white rounded-tr-sm"
         }`}
       >
-        <p className={`text-xs font-semibold mb-1 ${
+        <p className={`text-base font-semibold mb-1 ${
           isGhostline ? "text-zinc-400" : "text-blue-200"
         }`}>
           {isGhostline ? "GHOSTLINE" : "CALLER"}
@@ -630,8 +630,8 @@ function TimeWastedClock({ view }: { view: TimeWastedView }) {
 function DebugPanel({ call }: { call: ActiveCall }) {
   const level = call.riskLevel ?? "low";
   return (
-    <div className={`mx-4 mb-3 rounded-lg border px-4 py-3 text-xs font-mono shrink-0 ${riskBorder(level)}`}>
-      <p className="font-sans text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">
+    <div className={`mx-4 mb-3 rounded-lg border px-4 py-3 text-base font-mono shrink-0 ${riskBorder(level)}`}>
+      <p className="font-sans text-base font-semibold uppercase tracking-wider text-zinc-400 mb-2">
         Debug
       </p>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
@@ -675,17 +675,17 @@ function MockInbox({ messages }: { messages: MockMessageRow[] }) {
       aria-label="Mock telephony inbox"
     >
       <div className="px-4 py-3 border-b border-zinc-800 shrink-0">
-        <h2 className="font-mono text-xs font-semibold uppercase tracking-widest text-zinc-400">
+        <h2 className="font-mono text-base font-semibold uppercase tracking-widest text-zinc-400">
           Mock Inbox
         </h2>
-        <p className="text-xs text-zinc-500 mt-0.5">
+        <p className="text-base text-zinc-400 mt-0.5">
           SMS and callback calls sent by MockTelephony
         </p>
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-zinc-800">
         {messages.length === 0 ? (
-          <p className="text-xs text-zinc-600 italic px-4 py-8 text-center">
+          <p className="text-base text-zinc-400 italic px-4 py-8 text-center">
             No messages yet.
             <br />Start a call to see alerts here.
           </p>
@@ -720,40 +720,40 @@ function InboxRow({ msg }: { msg: MockMessageRow }) {
   return (
     <div className="px-4 py-3">
       <div className="flex items-center justify-between mb-1.5">
-        <span className={`text-xs font-semibold uppercase rounded px-1.5 py-0.5 ${
+        <span className={`text-base font-semibold uppercase rounded px-1.5 py-0.5 ${
           isSms
             ? "bg-green-500/20 text-green-400"
             : "bg-blue-500/20 text-blue-400"
         }`}>
           {isSms ? "SMS" : "Callback call"}
         </span>
-        <span className="text-xs text-zinc-500 font-mono">
+        <span className="text-base text-zinc-400 font-mono">
           {new Date(msg.created_at).toLocaleTimeString("en-CA", { hour12: false })}
         </span>
       </div>
 
       {/* Show only last 4 digits — privacy rule from privacy.md */}
-      <p className="text-xs text-zinc-500 font-mono mb-1.5">
+      <p className="text-base text-zinc-400 font-mono mb-1.5">
         → ···{msg.to_number.slice(-4)}
       </p>
 
       {isSms && (
-        <p className="text-xs text-zinc-200 leading-relaxed break-words">{msg.body}</p>
+        <p className="text-base text-zinc-200 leading-relaxed break-words">{msg.body}</p>
       )}
 
       {isCallback && cbBody && (
-        <div className="text-xs space-y-0.5">
+        <div className="text-base space-y-0.5">
           <p className="text-zinc-300">
             Claimed: <span className="text-amber-400 font-medium">{cbBody.claimedName}</span>
           </p>
-          <p className="text-zinc-500 font-mono">
+          <p className="text-zinc-400 font-mono">
             sid …{cbBody.originalCallSid.slice(-8)}
           </p>
         </div>
       )}
 
       {isCallback && !cbBody && (
-        <p className="text-xs text-zinc-500 italic">{msg.body}</p>
+        <p className="text-base text-zinc-400 italic">{msg.body}</p>
       )}
     </div>
   );

@@ -7,6 +7,7 @@
  * /api/simulate and everything else not excluded below.
  * Not covered (excluded by the matcher):
  *   /api/voice/*, /api/sms/*  Twilio webhooks, validated by X-Twilio-Signature
+ *   /                         the public landing page (the exact path only)
  *   /api/health               public keep-alive ping: returns only {"ok":true}, no data
  *   /unlock, /api/unlock      the passcode page and its submit route
  *   _next assets, favicon
@@ -53,6 +54,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!api/voice|api/sms|api/health$|api/unlock|unlock|_next/static|_next/image|favicon\\.ico).*)",
+    "/((?!$|api/voice|api/sms|api/health$|api/unlock|unlock|_next/static|_next/image|favicon\\.ico).*)",
   ],
 };
