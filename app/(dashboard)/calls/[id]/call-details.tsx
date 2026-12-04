@@ -5,11 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildTimeline, outcomeText } from "@/lib/call-timeline";
-import { formatStart } from "@/lib/format-start";
 import { LocalTime } from "@/components/site/local-time";
-
-/** Time of day in the viewer's zone, for the timeline. */
-const clockTime = (iso: string): string => new Date(iso).toLocaleTimeString();
 import { connectionView } from "@/lib/live-format";
 import type { LivePayload } from "@/lib/live-poll";
 import { deriveLiveStatus } from "@/lib/live-status";
@@ -71,7 +67,7 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
               </Badge>
             ) : null}
           </CardTitle>
-          <p className="text-base text-muted-foreground">Started <LocalTime iso={call.started_at} format={formatStart} /></p>
+          <p className="text-base text-muted-foreground">Started <LocalTime iso={call.started_at} /></p>
         </CardHeader>
         <CardContent className="space-y-4">
           <RiskMeter level={status.level} score={status.score} />
@@ -84,7 +80,7 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
               <dt className="text-muted-foreground">Fraud report</dt>
               <dd className="font-medium sm:text-right">
                 {reportId ? (
-                  <Link className={linkClass} href={`/reports/${reportId}`}>
+                  <Link className={`${linkClass} max-md:inline-flex max-md:min-h-11 max-md:items-center`} href={`/reports/${reportId}`}>
                     Open the fraud report
                   </Link>
                 ) : (
@@ -138,9 +134,9 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
             <ol className="space-y-2 text-base">
               {timeline.map((t) => (
                 <li key={t.id} className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
-                  <time dateTime={t.at} className="font-mono text-muted-foreground">
-                    <LocalTime iso={t.at} format={clockTime} />
-                  </time>
+                  <span className="font-mono text-muted-foreground">
+                    <LocalTime iso={t.at} format="clock" />
+                  </span>
                   <span>{t.text}</span>
                 </li>
               ))}

@@ -8,3 +8,10 @@
 .error { margin: 0; color: #f87171; font-size: 16px; }
 .back { align-self: flex-start; font-size: 16px; color: #a3a3a3; }
 .back:hover { color: #fff; }
+
+/* Phones: full-width button, 44px tap targets. Desktop is unchanged. */
+@media (max-width: 767px) {
+  .wrap { max-width: none; }
+  .button { width: 100%; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; }
+}

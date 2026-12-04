@@ -96,7 +96,7 @@ export default function Home() {
               <span className={`live ${styles.dot7}`} />
               incoming · ···· 0000
             </span>
-            <span>sun residence</span>
+            <span className={styles.previewBarRight}>sun residence</span>
           </div>
           <svg viewBox="0 0 800 70" width="100%" height="70" aria-hidden="true" className={styles.waveSvg}>
             <path

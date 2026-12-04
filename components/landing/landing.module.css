@@ -234,3 +234,45 @@
   color: #737373;
   text-decoration: none;
 }
+
+/* ------------------------------------------------------------------ *
+ * Phones. Everything below only applies under 768px (or 640px where
+ * the brief says so); the desktop layout is the mockup, unchanged.
+ * ------------------------------------------------------------------ */
+.previewBarRight { white-space: nowrap; }
+
+@media (max-width: 767px) {
+  .header { padding: 6px 16px; flex-wrap: nowrap; }
+  .logo { flex-shrink: 0; min-height: 44px; }
+  .nav { min-width: 0; overflow-x: auto; white-space: nowrap; gap: 18px; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .navLink, .navCta { display: inline-flex; align-items: center; min-height: 44px; flex-shrink: 0; }
+  .navCta { box-sizing: border-box; padding: 0 14px; }
+
+  .hero { padding: 56px 16px 40px; gap: 18px; }
+  /* 40px at 375px wide, 72px from about 655px: "resurrected." always fits on one line. */
+  .title { font-size: clamp(36px, 11vw, 72px); }
+  .lead { font-size: 17px; }
+  .ctaRow { flex-direction: column; align-items: stretch; gap: 14px; width: 100%; }
+  .cta { justify-content: center; }
+  .passcode { font-size: 15px; text-align: center; }
+
+  .previewSection { padding: 0 16px 64px; }
+  .how { padding: 0 16px 64px; gap: 28px; }
+  .stepText, .stat { font-size: 15px; }
+  .footer { padding: 24px 16px; font-size: 15px; }
+  .footerLink { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+@media (max-width: 639px) {
+  /* The call log: no "sun residence" label and no timestamp column, and the
+     text wraps instead of overlapping. */
+  .previewBarRight { display: none; }
+  .logTime { display: none; }
+  .logRow { grid-template-columns: 84px minmax(0, 1fr); gap: 10px; line-height: 1.6; padding: 4px 0; }
+  .logRow > span { overflow-wrap: anywhere; }
+  .log { font-size: 13px; padding: 12px 16px 18px; }
+  /* The five checks: one column, 16px apart. */
+  .steps { grid-template-columns: 1fr; gap: 16px; }
+  .step { padding: 16px 0 0; }
+}

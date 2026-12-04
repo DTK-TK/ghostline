@@ -56,3 +56,22 @@
 }
 /* Empty live region: stays in the DOM for screen readers, takes no flex gap. */
 .note:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ------------------------------------------------------------------ *
+ * Phones (under 768px). The desktop layout above is the mockup, unchanged.
+ * Order on a phone: verdict card, timeline, then the transcript.
+ * ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .root { gap: 24px; }
+  .top { flex-direction: column; align-items: stretch; }
+  .status, .claim, .stepDetail, .transcriptTitle, .whyTitle, .note, .notice { font-size: 15px; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .select, .button { width: 100%; }
+  .cols, .aside, .main { gap: 24px; }
+  .riskCard { padding: 20px; }
+  .riskTitle { font-size: 40px; }
+  .transcript { padding: 16px; }
+  .bubble { max-width: 86%; }
+  .reason { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .report { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; }
+}

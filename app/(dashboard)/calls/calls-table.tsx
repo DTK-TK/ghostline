@@ -14,11 +14,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { CallsPageData } from "@/lib/calls-list";
-import { formatStart } from "@/lib/format-start";
 import { LocalTime } from "@/components/site/local-time";
 import { riskDisplay } from "@/lib/risk-display";
 import { displaySeconds, formatMmSs, type TimeWastedSummary } from "@/lib/time-waster";
 import { useNow } from "@/lib/use-now";
+import s from "./calls.module.css";
 
 const linkClass =
   "rounded text-base font-medium text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -65,6 +65,36 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
 
   return (
     <div className="space-y-4">
+      {/* Phones: stacked cards. md and up: the table below, unchanged. */}
+      <ul className={s.cards} aria-label="Calls">
+        {rows.map((r) => {
+          const risk = r.level ? riskDisplay(r.level) : null;
+          const tone = r.level === "high" ? s.high : r.level === "medium" ? s.medium : r.level === "low" ? s.low : s.none;
+          return (
+            <li key={r.id} className={s.card}>
+              <div className={s.line1}>
+                <Link href={`/calls/${r.id}`} className={s.who}>
+                  {r.claimedIdentity ?? "Unknown caller"}
+                </Link>
+                <span className={`${s.risk} ${tone}`}>{risk ? risk.label : "Not scored"}</span>
+              </div>
+              <div className={s.line2}>
+                <LocalTime iso={r.startedAt} />
+                <span className={s.mono}>{r.from}</span>
+              </div>
+              <div className={s.line3}>
+                <span className={s.pill}>{outcomeLabel(r.outcome)}</span>
+                {r.reportId ? (
+                  <Link href={`/reports/${r.reportId}`} className={s.report}>
+                    Report →
+                  </Link>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden md:block">
       <Table className="text-base">
         <TableHeader>
           <TableRow>
@@ -84,7 +114,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
             const risk = r.level ? riskDisplay(r.level) : null;
             return (
               <TableRow key={r.id}>
-                <TableCell><LocalTime iso={r.startedAt} format={formatStart} /></TableCell>
+                <TableCell><LocalTime iso={r.startedAt} /></TableCell>
                 <TableCell className="font-mono">{r.from}</TableCell>
                 <TableCell>{r.claimedIdentity ?? "Unknown"}</TableCell>
                 <TableCell>
@@ -126,13 +156,14 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
           })}
         </TableBody>
       </Table>
+      </div>
       {error && (
         <p role="alert" className="text-base text-red-500">
           Could not load more calls. Try again.
         </p>
       )}
       {cursor && (
-        <Button type="button" variant="outline" onClick={loadMore} disabled={loading} className="h-auto px-4 py-2 text-base">
+        <Button type="button" variant="outline" onClick={loadMore} disabled={loading} className="h-auto px-4 py-2 text-base max-md:min-h-11 max-md:w-full">
           {loading ? "Loading..." : "Load more"}
         </Button>
       )}

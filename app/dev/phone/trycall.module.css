@@ -71,3 +71,60 @@
 .answerYes { color: #6ee7b7; font-weight: 500; }
 .answerNo { color: #f87171; font-weight: 500; }
 .answerWait { color: #8a8a8a; }
+
+/* "New alert on Alex's phone" pill: only on narrow screens, where the family
+   phone sits below the chat and can be off screen. */
+.newPill {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid #1e4d3a;
+  background: #0c1a14;
+  color: #6ee7b7;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+}
+@media (min-width: 1024px) {
+  .newPill { display: none; }
+}
+
+/* ------------------------------------------------------------------ *
+ * Phones (under 768px): chat on top, family phone below, the message box
+ * sticks to the bottom of the screen while a call is active. The desktop
+ * layout above is the mockup, unchanged.
+ * ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .root { gap: 24px; }
+  .lead, .phoneSub, .system, .cbText, .smsEmpty, .field, .hint, .voiceNote { font-size: 15px; }
+  .cols { gap: 24px; }
+  /* clip, not hidden: hidden would stop the input row from sticking. */
+  .call { overflow: clip; }
+  .head { padding: 14px 16px; }
+  .chat { padding: 16px; max-height: 60vh; }
+  .extra { padding: 14px 16px; }
+  .voiceNote { padding: 0 16px 8px; }
+  .inputRow {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    background: #0f0f0f;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .startForm { flex-direction: column; align-items: stretch; }
+  .fieldInput { width: 100%; box-sizing: border-box; }
+  .primary { width: 100%; }
+  .cbRow { flex-direction: column; }
+  .cbBtn { width: 100%; }
+  .frame { box-sizing: border-box; }
+  .person { min-height: 44px; }
+  .smsLink { display: flex; align-items: center; min-height: 44px; margin-top: 0; }
+}

@@ -487,7 +487,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
         : { id: m.id, view: describeSms(m.body) },
   );
   const latest = shown[shown.length - 1];
-  const smsStamp = latest ? `${formatSmsTime(latest.created_at)} · simulated` : null;
+  const smsStamp = latest ? `${formatSmsTime(latest.created_at)} · demo call` : null;
   const startForm = !active ? (
     <div className={s.startForm}>
       <div className={s.field}>
@@ -601,6 +601,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
       onPickPerson={(name) => setPersonName(people.find((m) => firstName(m.name) === name)?.name ?? null)}
       sms={sms}
       smsStamp={smsStamp}
+      latestAlertId={since !== null ? (shown[shown.length - 1]?.id ?? null) : null}
     />
   );
 }

@@ -81,8 +81,8 @@ describe("buildPage", () => {
 });
 
 describe("formatStart", () => {
-  it("includes a time zone name", () => {
-    expect(formatStart("2026-12-04T15:30:00.000Z", "en-US")).toMatch(/[A-Z]{2,5}|GMT/);
+  it("never shows a time zone name or UTC", () => {
+    expect(formatStart("2026-12-04T15:30:00.000Z", "en-US")).not.toMatch(/UTC|GMT|[ECMP][SD]T\b/);
   });
   it("handles bad input", () => {
     expect(formatStart("nope")).toBe("Unknown");

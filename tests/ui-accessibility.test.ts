@@ -211,6 +211,9 @@ describe("small sizes only in the redesign CSS modules", () => {
     "components/site/site-header.module.css",
     "app/(dashboard)/live/live.module.css",
     "app/dev/phone/trycall.module.css",
+    // Mobile Calls cards (13px time line) and the CAFC box on phones (13px monospace), by request.
+    "app/(dashboard)/calls/calls.module.css",
+    "app/reports/[id]/report.module.css",
   ];
   function cssModules(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {

@@ -1,0 +1,11 @@
+/* Phones: the CAFC copy box is monospace 13px and scrolls inside itself
+   (no wrapping), so the copied text keeps its layout. Desktop is unchanged. */
+@media (max-width: 767px) {
+  .cafc {
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre;
+    overflow: auto;
+    max-height: 60vh;
+  }
+}

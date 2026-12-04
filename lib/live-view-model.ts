@@ -186,7 +186,7 @@ export function buildLiveViewModel(call: CallRow, events: CallEventRow[], now: n
     lines: status.transcript.map((l) => ({ id: l.id, speaker: l.speaker, text: l.text })),
     reasons: status.flags.map((f) => reasonFor(f, who)),
     reasonsTitle: `Why it's ${status.level} risk`,
-    statusLine: `${ended ? "Ended" : "In progress"}${status.simulated ? " \u00B7 simulated" : ""} \u00B7 ${digits}`,
+    statusLine: `${ended ? "Ended" : "In progress"}${status.simulated ? " \u00B7 demo call" : ""} \u00B7 ${digits}`,
     live: !ended,
     simulated: status.simulated,
   };

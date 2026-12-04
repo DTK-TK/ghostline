@@ -5,6 +5,8 @@
  * pieces the family-phone bubble can style. Unknown bodies stay plain text.
  */
 
+import { formatStart } from "@/lib/format-start";
+
 export type SmsLevel = "HIGH" | "MEDIUM" | "LOW";
 
 export interface SmsView {
@@ -66,11 +68,8 @@ export function describeSms(body: string): SmsView {
   return { ...base, kind: "plain", text: rest };
 }
 
-/** "Today 9:04 PM" for today, else the short date and time. */
+/** "Today, 9:04 PM", "Tue, 9:15 AM" ...: the site-wide time format. */
 export function formatSmsTime(iso: string, now: Date = new Date()): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const sameDay = d.toDateString() === now.toDateString();
-  return sameDay ? `Today ${time}` : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })} ${time}`;
+  // Same format as every other time on the site (lib/format-start.ts).
+  return formatStart(iso, "en-US", now);
 }

@@ -59,7 +59,7 @@ describe("live view model", () => {
     expect(vm.levelLabel).toBe("High risk");
     expect(vm.levelColor).toBe("#f87171");
     expect(vm.barColor).toBe("#ef4444");
-    expect(vm.statusLine).toBe("In progress · simulated · ···· 0000");
+    expect(vm.statusLine).toBe("In progress · demo call · ···· 0000");
     expect(vm.reasonsTitle).toBe("Why it's high risk");
     expect(vm.reasons.map((r) => r.label)).toEqual(["Emergency story", "Gift cards", "Secrecy", "Family says no"]);
   });
@@ -142,9 +142,9 @@ describe("SMS bubbles", () => {
     );
   });
 
-  it("timestamps say Today h:mm AM/PM", () => {
+  it("timestamps say Today, h:mm AM/PM", () => {
     const now = new Date(2026, 2, 1, 21, 30);
-    expect(formatSmsTime(new Date(2026, 2, 1, 21, 4).toISOString(), now)).toBe("Today 9:04 PM");
+    expect(formatSmsTime(new Date(2026, 2, 1, 21, 4).toISOString(), now)).toBe("Today, 9:04 PM");
   });
 
   it("buildAlertSms output is recognised (format kept in sync)", () => {

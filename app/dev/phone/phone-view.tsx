@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { GhostMark } from "@/components/site/ghost-mark";
 import type { SmsView } from "@/lib/sms-view";
 import s from "./trycall.module.css";
@@ -47,6 +47,8 @@ export interface PhoneViewProps {
   sms: ViewSms[];
   smsStamp: string | null;
   smsStagger?: boolean;
+  /** Newest alert or callback card of the current call, or null. A new value shows the pill. */
+  latestAlertId?: string | null;
 }
 
 function ConnectedCard({ sms, delay }: { sms: ViewSms; delay: string }) {
@@ -103,6 +105,37 @@ function SmsBubble({ sms, delay }: { sms: ViewSms; delay: string }) {
 
 export function PhoneView(p: PhoneViewProps) {
   const chat = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const prevAlert = useRef<string | null>(null);
+  const [pill, setPill] = useState(false);
+
+  // A new alert or callback card while the family phone is off screen (on a
+  // phone it sits below the chat): offer a pill that takes the user there.
+  useEffect(() => {
+    const id = p.latestAlertId ?? null;
+    if (id && id !== prevAlert.current) {
+      const r = frame.current?.getBoundingClientRect();
+      if (r && (r.top >= window.innerHeight || r.bottom <= 0)) setPill(true);
+    }
+    prevAlert.current = id;
+  }, [p.latestAlertId]);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e?.isIntersecting) setPill(false);
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  // Only on a tap: bring the bottom of the family phone (the newest card) into view.
+  const goToAlert = () => {
+    setPill(false);
+    const r = frame.current?.getBoundingClientRect();
+    if (!r) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: window.scrollY + r.bottom - window.innerHeight + 16, behavior: reduce ? "auto" : "smooth" });
+  };
   useEffect(() => {
     const el = chat.current;
     // Only the conversation panel scrolls. The page never does.
@@ -112,6 +145,11 @@ export function PhoneView(p: PhoneViewProps) {
 
   return (
     <div className={`gl-exact ${s.root}`}>
+      {pill ? (
+        <button type="button" className={s.newPill} onClick={goToAlert}>
+          New alert on {p.alertName ? `${p.alertName}'s` : "the family"} phone ↓
+        </button>
+      ) : null}
       <div className={s.intro}>
         <h1 className={s.h1}>Play the scammer</h1>
         <p className={s.lead}>
@@ -165,7 +203,7 @@ export function PhoneView(p: PhoneViewProps) {
         </section>
 
         <aside className={s.side} aria-label="Family phone">
-          <div className={`up ${s.frame}`} style={{ animationDelay: ".3s" }}>
+          <div ref={frame} className={`up ${s.frame}`} style={{ animationDelay: ".3s" }}>
             <div className={s.screen}>
               <div className={s.phoneHead}>
                 <span className={s.avatar}>

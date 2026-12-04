@@ -52,7 +52,7 @@ describe("Demo call badge", () => {
 describe("times in the viewer's time zone", () => {
   it("LocalTime renders nothing on the server, so a UTC time never shows", () => {
     const html = renderToStaticMarkup(
-      createElement(LocalTime, { iso: "2026-12-04T15:30:00.000Z", format: () => "SHOULD NOT RENDER ON SERVER" }),
+      createElement(LocalTime, { iso: "2026-12-04T15:30:00.000Z" }),
     );
     expect(html).toBe('<time dateTime="2026-12-04T15:30:00.000Z"></time>');
   });
@@ -60,9 +60,13 @@ describe("times in the viewer's time zone", () => {
   it("the Calls pages format clock times only through LocalTime", () => {
     const table = read("app/(dashboard)/calls/calls-table.tsx");
     const details = read("app/(dashboard)/calls/[id]/call-details.tsx");
-    expect(table).toContain("<LocalTime iso={r.startedAt} format={formatStart} />");
-    expect(details).toContain("<LocalTime iso={call.started_at} format={formatStart} />");
-    expect(details).toContain("<LocalTime iso={t.at} format={clockTime} />");
+    expect(table).toContain("<LocalTime iso={r.startedAt} />");
+    expect(details).toContain("<LocalTime iso={call.started_at} />");
+    expect(details).toContain('<LocalTime iso={t.at} format="clock" />');
+    // A server component (the fraud report) cannot pass a function to a client one.
+    for (const f of ["app/reports/[id]/page.tsx", "app/(dashboard)/calls/calls-table.tsx", "app/(dashboard)/calls/[id]/call-details.tsx"]) {
+      expect(read(f), f).not.toMatch(/<LocalTime[^>]*format=\{/);
+    }
     expect(table).not.toMatch(/\{formatStart\(/);
     expect(details).not.toMatch(/\{formatStart\(|\{new Date\([^)]*\)\.toLocale/);
   });

@@ -60,7 +60,7 @@ describe("/live after a call has ended (redesign: Live.dc.html)", () => {
 
   it("says the call ended in the status line, with no extra box", () => {
     const t = text(render());
-    expect(t).toContain("Ended · simulated · ···· 0000");
+    expect(t).toContain("Ended · demo call · ···· 0000");
     expect(t).not.toContain("No active call");
     expect(t).not.toContain("Showing the last call below");
     expect(t).not.toContain("DEBUG");
@@ -98,7 +98,7 @@ describe("/live during a call", () => {
   it("says In progress", () => {
     polled.state.call = call({ ended_at: null, state: "screening" });
     const t = text(render());
-    expect(t).toContain("In progress · simulated");
+    expect(t).toContain("In progress · demo call");
     expect(render()).toContain('data-testid="risk-label"');
   });
 });

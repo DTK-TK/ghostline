@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import s from "./report.module.css";
 
 export default function ReportClient({ cafcText }: { cafcText: string }) {
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -46,17 +47,17 @@ export default function ReportClient({ cafcText }: { cafcText: string }) {
         value={cafcText}
         rows={14}
         aria-label="CAFC report text"
-        className="w-full rounded-lg border border-input bg-card p-3 font-mono text-base text-card-foreground"
+        className={`w-full rounded-lg border border-input bg-card p-3 font-mono text-base text-card-foreground ${s.cafc}`}
       />
-      <div className="mt-3 flex flex-wrap gap-3 print:hidden">
-        <Button type="button" onClick={handleCopy} className="text-base">
+      <div className="mt-3 flex flex-wrap gap-3 max-md:flex-col print:hidden">
+        <Button type="button" onClick={handleCopy} className="text-base max-md:min-h-11 max-md:w-full">
           Copy for CAFC report
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={() => window.print()}
-          className="text-base"
+          className="text-base max-md:min-h-11 max-md:w-full"
         >
           Print
         </Button>
