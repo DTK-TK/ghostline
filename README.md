@@ -1,3 +1,5 @@
+<img width="1500" height="1000" alt="08_landing" src="https://github.com/user-attachments/assets/12b0936a-f652-40ed-82d8-453fce5b7350" />
+
 # Ghostline
 
 Ghostline resurrects the answering machine as an AI call screener that protects seniors from phone scams.
