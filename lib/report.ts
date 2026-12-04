@@ -26,7 +26,7 @@ import type { CallRow, CallEventRow, FraudReportRow } from "@/lib/db";
 import { z } from "zod";
 import { safeClaimedIdentity } from "@/lib/claimed-identity";
 import { scamTypeFor } from "@/lib/scam-type";
-import { deriveSafeWord } from "@/lib/live-status";
+import { safeWordResultFrom } from "@/lib/live-status";
 import { safeWordLabel, speakerLabel } from "@/lib/live-format";
 
 // ---------------------------------------------------------------------------
@@ -105,13 +105,6 @@ function extractRedFlags(events: CallEventRow[]): Array<{ flag_id: string; quote
     }));
 }
 
-function extractSafeWord(events: CallEventRow[]): {
-  result: "passed" | "failed" | "asked" | "not asked";
-  attempts: number;
-} {
-  const { status, attempts } = deriveSafeWord(events);
-  return { result: status === "not_asked" ? "not asked" : status, attempts };
-}
 function extractCallbackResult(
   events: CallEventRow[],
 ): "denied" | "confirmed" | "no_answer" | "not initiated" {
@@ -153,7 +146,7 @@ export async function buildAndStoreReport(
   const events = await getCallEvents(callId);
 
   const redFlags   = extractRedFlags(events);
-  const safeWord   = extractSafeWord(events);
+  const safeWord   = safeWordResultFrom(events);
   const transcript = extractTranscript(events);
   const flagIds    = redFlags.map((f) => f.flag_id);
 
@@ -225,7 +218,7 @@ export async function loadReport(reportId: string): Promise<{
   // ("not asked" even when the challenge was said). Read it again from the
   // events, with the same function as /live, so the two never disagree.
   try {
-    const safeWord = extractSafeWord(await getCallEvents(row.call_id));
+    const safeWord = safeWordResultFrom(await getCallEvents(row.call_id));
     reportData.safe_word_result = safeWord.result;
     reportData.safe_word_attempts = safeWord.attempts;
   } catch {

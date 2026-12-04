@@ -116,6 +116,8 @@ import { startSimulation, nextStep } from "@/lib/simulator/run";
 import { SCENARIOS, DOCTOR_CLOSING_LINE } from "@/lib/simulator/scenarios";
 import { buildPage } from "@/lib/calls-list";
 import { scoreRules } from "@/lib/scoring/rules";
+import { deriveLiveStatus, deriveSafeWord } from "@/lib/live-status";
+import { safeWordSmsWord } from "@/lib/live-format";
 
 const HOUSEHOLD_ID = "11111111-1111-4111-8111-111111111111";
 
@@ -220,6 +222,27 @@ describe("grandparent (task 24, first half)", () => {
     expect(callerLines.length).toBeGreaterThan(0);
   });
 
+  // Wrap-up fix 2: the alert SMS reads the safe word state from the same function as /live.
+  it("the alert SMS says the same safe word state /live shows at that moment (asked / correct / wrong / not asked)", async () => {
+    const call = await run("grandparent");
+    const risk = mem.sms.filter((m) => m.body.includes("GHOSTLINE HIGH"));
+    expect(risk.length).toBeGreaterThan(0);
+    const words = new Set(risk.map((m) => /Safe word: ([a-z ]+)\. Callback:/.exec(m.body)?.[1]));
+    expect(words.size).toBe(1); // every family member is told the same thing
+    const [word] = [...words];
+
+    // The state /live had when the first alert went out: the events stored before it.
+    const all = mem.events.filter((e) => e.call_id === call.id);
+    const firstAlert = all.findIndex((e) => e.type === "alert_sent");
+    expect(firstAlert).toBeGreaterThan(0);
+    const before = all.slice(0, firstAlert) as never[];
+    const live = deriveLiveStatus({ ...call } as never, before, Date.now());
+    expect(word).toBe(safeWordSmsWord(live.safeWord === "not_asked" ? "not asked" : live.safeWord));
+    expect(deriveSafeWord(before).status).toBe(live.safeWord);
+    // The scammer was challenged before any alert, so it is never "not asked".
+    expect(word).not.toBe("not asked");
+    expect(["asked", "correct", "wrong"]).toContain(word);
+  });
   it("reaches HIGH", async () => {
     const call = await run("grandparent");
     expect(call.risk_level).toBe("high");

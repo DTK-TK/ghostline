@@ -83,14 +83,18 @@ Everything below is in this repo. The honest history, with commits and what went
 | `detection-eval-on-scoring-save` | save in `lib/scoring/` | Replays all 70 fixtures rules-only (`npm run check:detection`). Every scam must stay HIGH. Fails loudly and names the scam. |
 | `persona-tests-on-save` | save of the time-waster, persona tactics, persona prompt or reply guard | Runs the persona and reply-guard tests (`npm run check:persona`). |
 | `sms-safety-on-save` | save in alerts, alert-call, sms-text or scam-type | Runs the SMS tests: ASCII, at most 320 characters, link last and never cut (`npm run check:sms`). |
-| `secret-scan-before-commit` | before any shell command | If the command is `git commit` or `git push`, scans the staged changes and **blocks** it (exit 2) on a secret: `sb_secret_`, `AQ.`, `AIza`, JWT `eyJ...`, Twilio SIDs, `GEMINI_API_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `TWILIO_AUTH_TOKEN` values, or a `+1` number outside 555. Never prints the value (`npm run scan-secrets`). |
+| `secret-scan-before-commit` | before any shell command | If the command is `git commit` or `git push`, scans the staged changes and **blocks** it (exit 2) on a secret: `sb_secret_`, `AQ.`, `AIza`, JWT `eyJ...`, Twilio SIDs, `GEMINI_API_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `TWILIO_AUTH_TOKEN` values, a `+1` number outside 555, a staged archive (`.zip`, `.tar`, ...) or any file over 5 MB (they cannot be scanned and can hold `.env.local`). Never prints the value (`npm run scan-secrets`). |
 | `secret-scan-on-save` | save of any file | Scans that file for the same things. A save cannot be blocked, so the commit hook is the one that stops a leak. |
 
 The first three are agent prompts that tell Kiro to run the check and report failure loudly. The two secret scans are commands. All of them call scripts in `scripts/hooks/` that the tests exercise (`tests/kiro-hooks-and-secret-scan.test.ts`). `npm run scan-secrets:tracked` and `npm run scan-secrets:history` check every tracked file and every commit.
 
+**MCP: Supabase, read-only** ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)). The official Supabase MCP server is configured so Kiro can look at the live database while it works: `--read-only`, only the `database` tools, scoped to one project, every query shown for approval (`autoApprove` is empty). The access token comes from the `SUPABASE_ACCESS_TOKEN` environment variable and is never in the repo: the secret scanner recognises `sbp_` tokens and a test (`tests/mcp-config.test.ts`) fails if one is pasted in. The purpose is to check the live schema against `supabase/migrations/0001-0008` and the zod schemas in `lib/db.ts`. What actually happened, in [`docs/kiro-evidence/07-mcp-schema-check.md`](docs/kiro-evidence/07-mcp-schema-check.md):
+- Setting it up found that `npx @supabase/mcp-server-supabase` does not start on its own (a peer dependency is not installed), so the config names it explicitly and pins the version.
+- No token was available in that session, and Kiro loads MCP servers at session start, so **the comparison was not run through MCP**. It was run over the database's own REST schema description (read-only): all 8 tables and 51 columns match the migrations and the zod schemas, nullability matches, every live row parses, and the anon key is refused on every table. That route cannot see indexes, unique and CHECK constraints, RLS flags or the realtime publication, so the document lists them, with the SQL and the prompt to run through MCP once a token is set. The most important one is the unique index that makes alerts send at most once.
+
 **Eval-driven iteration loop.** We measured before changing anything: 70 fixtures, rules-only and Gemini, with a hidden holdout. The first run found rules-only caught 38% of scams at HIGH and Gemini blocked a real grandchild on turn 1. We added rules and a scoring rubric, re-measured, and kept the holdout unseen while tuning. A later news-based round and a repeat-run check on one flaky false alarm are written up, including where the evidence is weak.
 
-**Audits.** Kiro sessions produced six saved reports: a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
+**Audits.** Kiro sessions produced six saved reports, and a seventh document records the schema check: a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
 
 ## Tech stack
 
@@ -175,12 +179,14 @@ Deletes the demo household's calls, turns (call events), fraud reports, alert ro
 - `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after), to protect the Gemini free quota. The simulator allows one run per 30 seconds and 50 a day.
 - The startup guard still refuses `AI_PROVIDER=mock` or `ollama` and `MOCK_TELEPHONY=true`, and still requires the passcode, Supabase and Gemini settings. Only the `TWILIO_*` variables become optional.
 
+**Keep-alive.** `.github/workflows/keepalive.yml` calls `GET /api/health` once a day (and on demand from the Actions tab). The endpoint does one cheap read of `households`, needs no passcode and returns only `{"ok":true}` (or 503 `{"ok":false}`), so the free-tier Supabase project does not pause. GitHub turns off scheduled workflows in a public repo after 60 days without activity; any push resets that.
+
 Abandoned calls close themselves: a call with no activity for 10 minutes becomes outcome `abandoned` (there is no cron; the sweep runs when `/calls`, `/api/live` or a call finish is handled). "Scammer time wasted" never exceeds the real call length or `TIME_WASTER_SECONDS` + 30 seconds.
 
 ## Project documents
 
 - [`KIRO_LOG.md`](KIRO_LOG.md): how we used Kiro, with commits, decisions and the bugs it found.
-- [`docs/kiro-evidence/`](docs/kiro-evidence/README.md): the saved Kiro reports and the detection eval.
+- [`docs/kiro-evidence/`](docs/kiro-evidence/README.md): the saved Kiro reports, the detection eval and the MCP schema check.
 - [`.kiro/specs/`](.kiro/specs), [`.kiro/steering/`](.kiro/steering), [`.kiro/hooks/`](.kiro/hooks).
 - [`DEV-PHONE.md`](DEV-PHONE.md): the browser phone.
 

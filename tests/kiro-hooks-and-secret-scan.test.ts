@@ -12,12 +12,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  BIG_FILE_BYTES,
   isCommitOrPush,
   parseHookInput,
   scanDiff,
   scanLine,
   scanText,
   skipPath,
+  suspiciousFile,
 } from "../scripts/hooks/secret-scan.mjs";
 import { CHECKS, failedTests } from "../scripts/hooks/run-checks.mjs";
 
@@ -26,6 +28,7 @@ const rand = (n: number) => "aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzC".repeat(4).slice
 
 // Fake secrets, assembled at run time.
 const SB_SECRET = ["sb", "secret", rand(30)].join("_");
+const SUPABASE_PAT = ["sbp", rand(40)].join("_");
 const GOOGLE_AQ = ["AQ", rand(40)].join(".");
 const GOOGLE_AIZA = "AIza" + rand(35);
 const JWT = ["eyJ" + rand(20), rand(30), rand(30)].join(".");
@@ -38,6 +41,7 @@ const FICTION_PHONE_B = "+1" + "416" + "555" + "0123"; // exchange 555
 describe("scanLine: what counts as a secret", () => {
   it.each([
     ["Supabase secret key", SB_SECRET],
+    ["Supabase access token", SUPABASE_PAT],
     ["Google / Gemini API key (AQ.)", GOOGLE_AQ],
     ["Google API key (AIza)", GOOGLE_AIZA],
     ["JWT (Supabase anon or service key)", JWT],
@@ -124,6 +128,15 @@ describe("scanText and scanDiff", () => {
   });
 });
 
+describe("suspiciousFile", () => {
+  it("flags archives by name and anything over 5 MB, and nothing else", () => {
+    for (const p of ["a.zip", "dir/b.TAR", "c.tar.gz", "d.7z", "e.rar", "f.tgz"]) expect(suspiciousFile(p, 10), p).not.toBeNull();
+    expect(suspiciousFile("big.bin", BIG_FILE_BYTES + 1)).not.toBeNull();
+    for (const p of ["a.ts", "README.md", "public/logo.png", "package-lock.json"]) expect(suspiciousFile(p, 300_000), p).toBeNull();
+    expect(suspiciousFile("edge.bin", BIG_FILE_BYTES)).toBeNull();
+  });
+});
+
 describe("hook input", () => {
   it("reads the shell command and the saved path from the event JSON", () => {
     expect(parseHookInput(JSON.stringify({ tool_name: "execute_pwsh", tool_input: { command: "git commit -m x" } })).command).toBe("git commit -m x");
@@ -190,6 +203,28 @@ describe("blocking a commit (real git repo)", () => {
       expect(hook(dir, "npm test").status).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks a staged archive (it can hold .env.local) and a file over 5 MB, and says why", () => {
+    const { dir } = repo({ "project.zip": "PK-not-really-a-zip", "ok.ts": "export const a = 1;\n" });
+    try {
+      const res = hook(dir, "git commit -m x");
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain("project.zip");
+      expect(res.stderr).toContain("archive staged");
+      expect(res.stderr).not.toContain("ok.ts");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const big = repo({ "huge.bin": "x".repeat(BIG_FILE_BYTES + 1) });
+    try {
+      const res = hook(big.dir, "git push origin main");
+      expect(res.status).toBe(2);
+      expect(res.stderr).toContain("huge.bin");
+      expect(res.stderr).toContain("over 5 MB");
+    } finally {
+      rmSync(big.dir, { recursive: true, force: true });
     }
   });
 

@@ -21,6 +21,7 @@ import type { CallEventRow, CallRow } from "@/lib/db";
 import { sendAlerts } from "@/lib/alerts";
 import { safeClaimedIdentity } from "@/lib/claimed-identity";
 import { scamTypeFor } from "@/lib/scam-type";
+import { safeWordResultFrom } from "@/lib/live-status";
 import type { AlertContext } from "@/lib/alerts";
 
 export interface AlertCallOptions {
@@ -32,13 +33,6 @@ const ENDED_STATES = ["completed", "scam_blocked", "verified", "transferring"];
 
 function hasEnded(call: CallRow): boolean {
   return call.ended_at !== null || ENDED_STATES.includes(call.state);
-}
-
-function safeWordResult(events: CallEventRow[]): AlertContext["safeWordResult"] {
-  const attempts = events.filter((e) => e.type === "safe_word_attempt");
-  const last = attempts[attempts.length - 1];
-  if (!last) return "not asked";
-  return last.payload["matched"] === true ? "passed" : "failed";
 }
 
 function callbackResult(events: CallEventRow[]): AlertContext["callbackResult"] {
@@ -68,7 +62,7 @@ export async function alertCall(callId: string, opts: AlertCallOptions = {}): Pr
       scamType: scamTypeFor(call, events, safeClaimedIdentity(call.claimed_identity)),
       requestedAmount: call.requested_amount,
       paymentMethod: call.payment_method,
-      safeWordResult: safeWordResult(events),
+      safeWordResult: safeWordResultFrom(events).result,
       callbackResult: callbackResult(events),
     });
   } catch (err) {

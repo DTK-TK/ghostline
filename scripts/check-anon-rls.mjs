@@ -13,7 +13,7 @@ if (!url || !anonKey) {
   process.exit(2);
 }
 
-const tables = ["households", "contacts", "family_members", "calls", "call_events", "fraud_reports", "mock_messages"];
+const tables = ["households", "contacts", "family_members", "calls", "call_events", "fraud_reports", "mock_messages", "dev_phone_turns"];
 const anon = createClient(url, anonKey, { auth: { persistSession: false } });
 const admin = serviceKey ? createClient(url, serviceKey, { auth: { persistSession: false } }) : null;
 

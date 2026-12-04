@@ -118,7 +118,17 @@ function deriveTimeWasted(
   // the time never exceeds the limit plus a short grace (lib/time-waster.ts).
   return timeWastedSummary(events, new Date(now), { callEndedAt: call.ended_at });
 }
-/** The safe word state of a call. /live and the fraud report both read it from here. */
+/** The safe word state in the words the report and the alert SMS store. */
+export type SafeWordResult = "passed" | "failed" | "asked" | "not asked";
+/**
+ * The safe word state of a call as report and SMS words, from deriveSafeWord:
+ * the one place all three (/live, the fraud report, the alert SMS) read it.
+ */
+export function safeWordResultFrom(events: CallEventRow[]): { result: SafeWordResult; attempts: number } {
+  const { status, attempts } = deriveSafeWord(events);
+  return { result: status === "not_asked" ? "not asked" : status, attempts };
+}
+/** The safe word state of a call. /live, the fraud report and the alert SMS all read it from here. */
 export function deriveSafeWord(events: CallEventRow[]): { status: SafeWordStatus; attempts: number } {
   const attempts = events.filter((e) => e.type === "safe_word_attempt");
   if (attempts.some((e) => e.payload["matched"] === true)) {

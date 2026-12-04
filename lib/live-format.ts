@@ -35,6 +35,16 @@ export function safeWordLabel(result: string, attempts: number): string {
     result === "passed" || result === "failed" || result === "asked" ? result : "not_asked";
   return safeWordText(status, attempts);
 }
+/**
+ * The safe word state in one or two words, for the alert SMS (320 characters):
+ * asked, correct, wrong or not asked. Same states as /live and the report.
+ */
+export function safeWordSmsWord(result: string): "asked" | "correct" | "wrong" | "not asked" {
+  if (result === "passed") return "correct";
+  if (result === "failed") return "wrong";
+  if (result === "asked") return "asked";
+  return "not asked";
+}
 /** Who spoke, as shown on /live, the call page and the report: CALLER or GHOSTLINE. */
 export function speakerLabel(speaker: string): "CALLER" | "GHOSTLINE" {
   return speaker === "caller" ? "CALLER" : "GHOSTLINE";

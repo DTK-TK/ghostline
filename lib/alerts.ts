@@ -32,6 +32,8 @@ import {
 import { maskPhone } from "@/lib/phone";
 import { publicBaseUrl } from "@/lib/base-url";
 import { fitFields, fieldForSms, SMS_MAX } from "@/lib/sms-text";
+import { safeWordSmsWord } from "@/lib/live-format";
+import type { SafeWordResult } from "@/lib/live-status";
 import type { CallRow, RiskLevel } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
@@ -50,8 +52,8 @@ export interface AlertContext {
   requestedAmount: string | null;
   /** Payment method mentioned (e.g. "gift card"), or null. */
   paymentMethod: string | null;
-  /** "passed" | "failed" | "not asked" */
-  safeWordResult: "passed" | "failed" | "not asked";
+  /** The safe word state, from safeWordResultFrom (lib/live-status.ts): the same one /live and the report show. */
+  safeWordResult: SafeWordResult;
   /** "denied" | "confirmed" | "no_answer" | "pending" | "not initiated" */
   callbackResult: "denied" | "confirmed" | "no_answer" | "pending" | "not initiated";
 }
@@ -84,7 +86,7 @@ export function buildAlertSms(
     (f) =>
       `${prefix}GHOSTLINE ${tag}: ${type}Caller claims to be ${f.who}. ` +
       `Amount: ${f.amount}. Payment: ${f.payment}. ` +
-      `Safe word: ${safeWordResult}. Callback: ${callbackResult}.`,
+      `Safe word: ${safeWordSmsWord(safeWordResult)}. Callback: ${callbackResult}.`,
     suffix.length,
   );
   return text + suffix;

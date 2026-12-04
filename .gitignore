@@ -44,3 +44,5 @@ next-env.d.ts
 
 # local SQL scratch files
 *.local.sql
+# archives of the project folder hold .env.local
+*.zip

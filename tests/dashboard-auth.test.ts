@@ -109,7 +109,7 @@ describe("proxy", () => {
 
   it("matcher leaves webhooks and the unlock routes outside, and covers dev tools (audit #22)", () => {
     const re = new RegExp(`^${config.matcher[0]}$`);
-    for (const p of ["/api/voice/incoming", "/api/sms/in", "/unlock", "/api/unlock"]) {
+    for (const p of ["/api/voice/incoming", "/api/sms/in", "/api/health", "/unlock", "/api/unlock"]) {
       expect(re.test(p), p).toBe(false);
     }
     for (const p of ["/live", "/dev/phone", "/api/dev/phone/turn", "/api/dev/phone/inbox", "/calls/1", "/reports/1", "/settings", "/api/live", "/api/settings/household"]) {

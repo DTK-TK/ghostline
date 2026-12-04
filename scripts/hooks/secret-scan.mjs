@@ -16,6 +16,7 @@
  *
  * What counts:
  *   sb_secret_...            a Supabase secret key
+ *   sbp_...                  a Supabase personal access token (what the MCP server uses)
  *   AQ.xxxx / AIza...        a Google (Gemini) API key
  *   eyJ...eyJ...             a JWT, which is what Supabase anon and service keys are
  *   AC<32 hex> / SK<32 hex>  a Twilio account SID or API key
@@ -23,17 +24,22 @@
  *                            with a real-looking value (placeholders and empty are fine)
  *   +1 phone numbers         when neither the area code nor the exchange is 555
  *                            (555 numbers are fiction; the demo data uses only those)
+ *   archives and big files   a staged .zip/.tar/.gz/... or any file over 5 MB. The text
+ *                            scan cannot look inside one, and a zip of the project folder
+ *                            holds .env.local (this nearly happened: a 600 MB zip of the
+ *                            whole folder was swept up by `git add -A`).
  *
  * A line containing "secret-scan: allow" is skipped.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
 /** [name, regex]. Regexes have no capture needs; the value is never printed. */
 export const PATTERNS = [
   ["Supabase secret key (sb_secret_)", /sb_secret_[A-Za-z0-9_-]{8,}/],
+  ["Supabase access token (sbp_)", /\bsbp_[A-Za-z0-9]{20,}/],
   ["Google / Gemini API key (AQ.)", /\bAQ\.[A-Za-z0-9_-]{20,}/],
   ["Google API key (AIza)", /\bAIza[0-9A-Za-z_-]{30,}/],
   ["JWT (Supabase anon or service key)", /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
@@ -121,6 +127,16 @@ export function scanDiff(diff) {
   return out;
 }
 
+const ARCHIVE = /\.(zip|tar|tgz|gz|bz2|xz|7z|rar)$/i;
+export const BIG_FILE_BYTES = 5 * 1024 * 1024;
+
+/** Name of the problem when a staged file is an archive or very large, else null. */
+export function suspiciousFile(path, size) {
+  if (ARCHIVE.test(path)) return "archive staged (cannot be scanned; may hold .env.local)";
+  if (size > BIG_FILE_BYTES) return "file over 5 MB staged (cannot be scanned)";
+  return null;
+}
+
 /** Files that are never worth scanning. */
 export function skipPath(p) {
   return (
@@ -184,10 +200,28 @@ function report(title, findings) {
   return 2;
 }
 
+function stagedFileFindings() {
+  const names = git(["diff", "--cached", "--name-only", "-z", "--diff-filter=AMR"]);
+  if (names.status !== 0) throw new Error("git diff --cached --name-only failed");
+  const findings = [];
+  for (const path of names.stdout.split("\0").filter(Boolean)) {
+    let size = 0;
+    try {
+      size = statSync(path).size;
+    } catch {
+      continue;
+    }
+    const name = suspiciousFile(path, size);
+    if (name) findings.push({ path, line: 0, name });
+  }
+  return findings;
+}
+
 function scanStaged() {
   const diff = git(["diff", "--cached", "--no-color", "-U0"]);
   if (diff.status !== 0) throw new Error("git diff --cached failed");
-  return report("staged changes", scanDiff(diff.stdout).filter((f) => !skipPath(f.path)));
+  const text = scanDiff(diff.stdout).filter((f) => !skipPath(f.path));
+  return report("staged changes", [...text, ...stagedFileFindings()]);
 }
 
 function scanTracked() {
