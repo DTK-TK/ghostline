@@ -135,7 +135,7 @@ in the same reply that asks for the family word.
 | Event | Outcome | Effect |
 |---|---|---|
 | Press 1 | `denied` | +100, HIGH, HIGH flow |
-| Press 2 | `confirmed` | subtract 40 (floor 0) |
+| Press 2 | `confirmed` | subtract 40 (floor 0), and put the caller through (R14) |
 | Timeout, busy, no answer, failed, hang-up | `no_answer` | no change |
 
 - Any other digit repeats the prompt once, then counts as `no_answer`.
@@ -156,7 +156,7 @@ While a callback is pending (a `callback_started` with no later
 `hold-check` loops at most 4 times (about 45 seconds in total):
 
 - Result is `denied`: HIGH flow.
-- Result is `confirmed`: re-score and continue (connect if LOW).
+- Result is `confirmed`: say who confirmed, then dial the senior (R14).
 - Still pending after the 4th check: record `no_answer`, say
   "Thank you for waiting.", and continue screening without the callback.
 
@@ -201,3 +201,27 @@ safe TwiML on any error (the caller never hears silence).
 - Required behaviours with tests: a correct word lowers the score by 40, a
   denied callback forces HIGH, `no_answer` changes nothing, both new routes
   validate the signature and write the right events.
+
+---
+
+## R14. A confirmed callback connects
+
+Press 2 ("it really is me") is verified family. When the call has no denied
+callback (from any family member) and is not already ended, blocked or in the
+time-waster persona:
+
+- Ghostline says: "Thank you. <family member first name> confirmed it's really
+  you. Putting you through to Grandma now." (no number; a neutral fallback
+  when there is no usable name). The line is stored as a Ghostline transcript turn.
+- The call moves to state `connected` and outcome `connected`. The safe word
+  is no longer required.
+- The put-through goes through the same path as a correct safe word
+  (`lib/connected-call.ts`, `connectCall`): MockTelephony records a
+  `connected_call` row "Ghostline put through a call from <name> (confirmed by
+  callback)"; Twilio dials with `<Dial>`.
+- The caller hears it promptly: a caller on hold gets the line and `<Dial>` on
+  the next hold-check; a caller who speaks gets them on that turn; the dev
+  phone receives the line and the state in the callback-answer response.
+- No scam alert and no message SMS are sent for the call.
+- A denial always wins: a confirmation after any denial on the call is
+  recorded but does not connect.

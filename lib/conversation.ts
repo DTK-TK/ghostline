@@ -136,7 +136,8 @@ function computeNextState(
     current === "scam_blocked" ||
     current === "completed" ||
     current === "verified" ||
-    current === "transferring"
+    current === "transferring" ||
+    current === "connected"
   ) {
     return current;
   }

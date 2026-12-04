@@ -74,12 +74,12 @@ describe("POST /api/voice/callback-result: digits", () => {
     expect(call.state).toBe("scam_blocked");
   });
 
-  it("Digits=2 writes confirmed and leaves the state alone", async () => {
+  it("Digits=2 writes confirmed and connects the call", async () => {
     const res = await post({ Digits: "2" });
 
     expect(parseTwiml(await res.text())).toEqual(["Say", "Hangup"]);
     expect(results()).toEqual(["confirmed"]);
-    expect(call.state).toBe("screening");
+    expect(call.state).toBe("connected");
   });
 
   it("another digit repeats the prompt once, then counts as no_answer", async () => {
@@ -125,7 +125,8 @@ describe("POST /api/voice/callback-result: first result wins", () => {
     await post({ Digits: "1" });
 
     expect(results()).toEqual(["confirmed"]);
-    expect(call.state).toBe("screening");
+    // The later presses of 1 are ignored: the first result (confirmed) stands.
+    expect(call.state).toBe("connected");
     expect(call.risk_level).toBe("low");
   });
 

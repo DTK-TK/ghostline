@@ -20,6 +20,7 @@
  *   riskScore: number;
  *   riskLevel: string;
  *   state: string;
+ *   reply?: string;   // set when a confirmed callback put the caller through
  * }
  */
 
@@ -65,6 +66,8 @@ export async function POST(req: Request): Promise<Response> {
       riskScore: result.score ?? current.risk_score ?? 0,
       riskLevel: result.level ?? current.risk_level ?? "low",
       state: result.state ?? current.state,
+      // A confirmed callback puts the caller through: the line Ghostline says now.
+      ...(result.reply ? { reply: result.reply } : {}),
     });
   } catch (err) {
     console.error("[dev/phone/callback-answer] error:", err instanceof Error ? err.message : "unknown");

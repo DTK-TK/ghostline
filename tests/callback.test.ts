@@ -277,7 +277,8 @@ describe("recordCallbackResult scoring (task 3)", () => {
       const r = await recordCallbackResult("CA_TEST_0001", "confirmed");
       expect(r.score).toBe(expected);
       expect(mem.call!.risk_score).toBe(expected);
-      expect(mem.call!.state).toBe("screening");
+      // Confirmed = verified family: put through (no safe word needed).
+      expect(mem.call!.state).toBe("connected");
     }
   });
 
@@ -307,7 +308,7 @@ describe("callback score effects: gaps (task 3)", () => {
     mem.events = [ev("callback_started", { target_phone: "***0142" })];
     mem.call = callFixture({ risk_score: score, risk_level: level(score), state: "screening" } as any);
   };
-  it("confirmed lowers any stored score by exactly 40 (floor 0) and keeps verification open", async () => {
+  it("confirmed lowers any stored score by exactly 40 (floor 0) and connects the call", async () => {
     const fc = (await import("fast-check")).default;
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 0, max: 100 }), async (score) => {
@@ -315,11 +316,11 @@ describe("callback score effects: gaps (task 3)", () => {
         const r = await recordCallbackResult("CA_TEST_0001", "confirmed");
         expect(r.score).toBe(Math.max(0, score - 40));
         expect(r.level).toBe(level(Math.max(0, score - 40)));
-        // Not blocked: the call stays open and the challenge still follows,
-        // so a correct safe word can still verify the caller.
-        expect(mem.call!.state).toBe("screening");
+        // Confirmed = verified family: connected at once, the caller on hold is put through.
+        expect(mem.call!.state).toBe("connected");
+        expect(mem.call!.outcome).toBe("connected");
         expect(mem.events.some((e) => e.type === "red_flag")).toBe(false);
-        expect(holdDecision(mem.events as any, mem.call as any, 1)).toEqual({ kind: "challenge" });
+        expect(holdDecision(mem.events as any, mem.call as any, 1)).toEqual({ kind: "connected" });
       }),
       { numRuns: 50 },
     );

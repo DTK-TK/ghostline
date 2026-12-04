@@ -99,6 +99,19 @@ describe("POST /api/voice/turn: nextState to TwiML", () => {
     expect(xml).toContain("+15550000000</Number>");
   });
 
+  it("connected by a confirmed callback: a caller who speaks again hears the stored line, then the dial", async () => {
+    const line = "Thank you. Alex confirmed it's really you. Putting you through to Grandma now.";
+    db.getCallBySid.mockResolvedValue({ ...callFixture(), state: "connected", outcome: "connected" });
+    db.getCallEvents.mockResolvedValue([
+      { id: "1", call_id: "c", type: "transcript", payload: { type: "transcript", speaker: "system", text: line }, created_at: "2026-01-01T00:00:00.000Z" },
+    ]);
+    const xml = await (await turn()).text();
+    expect(engine).not.toHaveBeenCalled();
+    expect(parseTwiml(xml)).toEqual(["Say", "Dial", "Number"]);
+    expect(xml).toContain(line);
+    expect(xml).toContain('callerId="+15550001111"');
+    expect(xml).toContain("+15550000000</Number>");
+  });
   it("transferring: dials the senior", async () => {
     engineReturns("transferring");
 

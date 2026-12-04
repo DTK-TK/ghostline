@@ -24,13 +24,14 @@ import { cleanSmsText, capSmsText } from "@/lib/sms-text";
 export interface ConnectInfo {
   /** Claimed name or contact name. Null shows as "a family member". */
   name: string | null;
-  reason: "safe_word" | "known_contact";
+  reason: "safe_word" | "known_contact" | "callback";
 }
 
 /** "Ghostline put through a call from Emma (safe word correct)". ASCII, no URLs, name capped. */
 export function connectedCallBody(info: ConnectInfo): string {
   const name = capSmsText(cleanSmsText(info.name), 40) || (info.reason === "known_contact" ? "a known contact" : "a family member");
-  return `Ghostline put through a call from ${name} (${info.reason === "safe_word" ? "safe word correct" : "known contact"})`;
+  const why = info.reason === "safe_word" ? "safe word correct" : info.reason === "callback" ? "confirmed by callback" : "known contact";
+  return `Ghostline put through a call from ${name} (${why})`;
 }
 
 /** Twilio REST request limit. The callback start is raced against a tighter 2.5 s in lib/callback.ts. */

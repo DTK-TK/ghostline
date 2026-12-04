@@ -16,6 +16,7 @@
  *                          callback just started
  *   time_wasted            timeWasteTwiml
  *   verified / transferring connectTwiml
+ *   connected              connectTwiml with the "putting you through" line
  *   scam_blocked           blockTwiml
  *   completed              messageTwiml (message, then end)
  */
@@ -104,6 +105,10 @@ function buildTwiml(
   twilioNumber: string,
 ): string {
   switch (state) {
+    case "connected":
+      // A confirmed callback put the caller through: its stored line, then the dial.
+      return connectTwiml(seniorPhone, twilioNumber, baseUrl, { say: reply });
+
     case "verified":
     case "transferring":
       // Audit fix #29: the caller hears the verified line before the dial.

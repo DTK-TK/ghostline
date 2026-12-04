@@ -99,12 +99,13 @@ function outcomeFor(state: CallState): CallOutcome {
   if (state === "scam_blocked") return "blocked";
   if (state === "time_wasted") return "time_wasted";
   if (state === "verified" || state === "transferring") return "transferred";
+  if (state === "connected") return "connected";
   // A legitimate call that finished normally (a message was taken): not "unknown".
   if (state === "completed") return "ended";
   return "unknown";
 }
 
-const ENDED: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "failed"];
+const ENDED: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "connected", "failed"];
 
 /** Masked, fake target shown on /live ("•••• 0100"). No call is placed. */
 const SIMULATED_CALLBACK_TARGET = "***0100";

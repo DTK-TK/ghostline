@@ -82,12 +82,16 @@ export function buildSteps(status: LiveStatus, alerts: number, now: number, who 
   });
 
   const sw = status.safeWord;
+  // Put through after a confirmed callback: the safe word was not needed.
+  const connected = status.state === "connected";
+  const skipSafeWord = connected && sw !== "passed" && sw !== "failed";
   steps.push({
     id: "safe_word",
-    title: "Safe word asked",
-    detail:
-      sw === "passed" ? "Correct answer" : sw === "failed" ? "Wrong or refused" : sw === "asked" ? "Waiting for an answer" : "Not asked yet",
-    state: sw === "failed" ? "failed" : sw === "passed" ? "done" : sw === "asked" ? "current" : "pending",
+    title: skipSafeWord ? "Safe word" : "Safe word asked",
+    detail: skipSafeWord
+      ? "Not needed: the family confirmed"
+      : sw === "passed" ? "Correct answer" : sw === "failed" ? "Wrong or refused" : sw === "asked" ? "Waiting for an answer" : "Not asked yet",
+    state: skipSafeWord ? "done" : sw === "failed" ? "failed" : sw === "passed" ? "done" : sw === "asked" ? "current" : "pending",
   });
 
   const cb = status.callback;
@@ -95,12 +99,12 @@ export function buildSteps(status: LiveStatus, alerts: number, now: number, who 
     steps.push({
       id: "callback",
       title:
-        cb === "denied" ? "Callback: \u201Cnot me\u201D" : cb === "confirmed" ? "Callback: confirmed safe" : cb === "no_answer" ? "Callback: no answer" : "Calling the family member",
+        cb === "denied" ? "Callback: \u201Cnot me\u201D" : cb === "confirmed" ? "Callback: confirmed" : cb === "no_answer" ? "Callback: no answer" : "Calling the family member",
       detail:
         cb === "denied"
           ? `The real ${who} pressed 1`
           : cb === "confirmed"
-            ? `The real ${who} is safe`
+            ? `The real ${who} pressed 2: it's really them`
             : cb === "no_answer"
               ? "Nobody picked up"
               : "Waiting for a reply",
@@ -118,11 +122,14 @@ export function buildSteps(status: LiveStatus, alerts: number, now: number, who 
     });
   }
 
+  if (connected) {
+    steps.push({ id: "connected", title: "Connected", detail: "Put through to Grandma", state: "done" });
+  }
   steps.push({
     id: "alert",
     title: "Family alert",
-    detail: alerts > 0 ? "Sent to the family" : "Sends when the call ends",
-    state: alerts > 0 ? "done" : "pending",
+    detail: connected ? "Not needed: the family confirmed" : alerts > 0 ? "Sent to the family" : "Sends when the call ends",
+    state: connected || alerts > 0 ? "done" : "pending",
   });
   void now;
   return steps;

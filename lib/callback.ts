@@ -36,6 +36,7 @@ import {
   blockTwiml,
   callbackPromptTwiml,
   callbackThanksTwiml,
+  connectTwiml,
   emptyTwiml,
   hangupTwiml,
   holdEndTwiml,
@@ -43,8 +44,23 @@ import {
   timeWasteTwiml,
 } from "@/lib/twiml";
 import { SAFE_WORD_CHALLENGE, TIME_WASTER_REPLY, isChallengeLine } from "@/lib/safe-word-phase";
+import { recordConnectedCall } from "@/lib/connected-call";
 
 export type CallbackOutcome = "denied" | "confirmed" | "no_answer";
+
+/** Who confirmed, when there is no usable name: never a phone number. */
+const CONFIRMER_FALLBACK = "Your family member";
+
+/** What the caller hears when the family member confirms (press 2). */
+export function confirmedLine(confirmerFirstName: string | null): string {
+  const who = cleanName(confirmerFirstName)?.split(" ")[0] ?? CONFIRMER_FALLBACK;
+  return `Thank you. ${who} confirmed it's really you. Putting you through to Grandma now.`;
+}
+
+/** True when any callback on this call was denied: a denial always wins over a confirmation. */
+export function anyDenied(events: CallEventRow[]): boolean {
+  return events.some((e) => e.type === "callback_result" && e.payload["outcome"] === "denied");
+}
 
 /** Hold-check passes before giving up: 4 x 10 s pauses is about 45 s with speech. */
 export const MAX_HOLD_CHECKS = 4;
@@ -56,7 +72,7 @@ const NAME_MAX = 40;
 export const UNKNOWN_NAME = "someone";
 
 /** States in which the caller is already connected, blocked or finished. */
-const ENDED_STATES: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "failed"];
+const ENDED_STATES: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "connected", "failed"];
 
 // ---------------------------------------------------------------------------
 // Pure helpers
@@ -103,7 +119,9 @@ export function currentCallbackResult(events: CallEventRow[]): CallbackOutcome |
 
 export type HoldDecision =
   | { kind: "denied" }
-  /** A result is in (confirmed or no_answer): carry on with the challenge. */
+  /** Confirmed by the family member and put through: speak the line, then dial. */
+  | { kind: "connected" }
+  /** no_answer (or confirmed but not connected, e.g. after a denial): carry on with the challenge. */
   | { kind: "challenge" }
   | { kind: "wait"; next: number }
   /** Hold limit reached with no result: record no_answer, then challenge. */
@@ -122,6 +140,7 @@ export function holdDecision(
 ): HoldDecision {
   const result = currentCallbackResult(events);
   if (result === "denied") return { kind: "denied" };
+  if (result === "confirmed" && call.state === "connected") return { kind: "connected" };
   if (result !== null) {
     return ENDED_STATES.includes(call.state) || call.ended_at ? { kind: "ended" } : { kind: "challenge" };
   }
@@ -253,6 +272,8 @@ export interface RecordResult {
   level: RiskLevel | null;
   score: number | null;
   state: CallState | null;
+  /** The line Ghostline now says to the caller (a confirmed callback), else null. */
+  reply?: string | null;
 }
 
 /**
@@ -260,6 +281,13 @@ export interface RecordResult {
  * callback_started wins, so Twilio retries and late presses are ignored.
  * "no_answer" changes nothing else. "denied" and "confirmed" rescore from the
  * stored events; a denial also puts the call on the HIGH path.
+ *
+ * "confirmed" is verified family: unless any callback on the call was denied
+ * (a denial always wins) or the call is already ended, blocked or being
+ * stalled, Ghostline stores the "putting you through" line, moves the call to
+ * state and outcome "connected" (no safe word needed), and records the
+ * put-through like a correct safe word does. No alert and no message SMS
+ * follow (lib/alert-call.ts).
  */
 export async function recordCallbackResult(
   callSid: string,
@@ -337,11 +365,40 @@ export async function recordCallbackResult(
     }
   }
 
+  // Confirmed: verified family, put through now. A denial on this call
+  // (from any family member) wins and keeps the old behaviour.
+  let reply: string | null = null;
+  let connectOutcome: CallOutcome | undefined;
+  if (
+    outcome === "confirmed" &&
+    !anyDenied(events) &&
+    !ENDED_STATES.includes(call.state) &&
+    call.state !== "time_wasted" &&
+    !call.ended_at
+  ) {
+    let confirmer: string | null = null;
+    try {
+      confirmer = (await getCallbackTargets(call.household_id))[0]?.name ?? null;
+    } catch {
+      console.error("[callback] could not load the callback target name");
+    }
+    reply = confirmedLine(confirmer);
+    state = "connected";
+    connectOutcome = "connected";
+    highExtra = { reason: "callback_confirmed" };
+    await appendEvent({
+      call_id: call.id,
+      type: "transcript",
+      payload: { type: "transcript", text: reply, speaker: "system" },
+    });
+  }
+
   await updateCall(callSid, {
     risk_score: combined.score,
     risk_level: combined.level,
     ...(state !== call.state ? { state } : {}),
     ...(highOutcome ? { outcome: highOutcome } : {}),
+    ...(connectOutcome ? { outcome: connectOutcome } : {}),
   });
   if (state !== call.state) {
     await appendEvent({
@@ -357,7 +414,21 @@ export async function recordCallbackResult(
     await deferWork("denial alert and report", () => alertOnDenial(call));
   }
 
-  return { recorded: true, call, level: combined.level, score: combined.score, state };
+  // Put through: Twilio dials on the caller's next hold-check or turn
+  // (<Dial>); MockTelephony records a connected_call row for /dev/phone.
+  if (state === "connected") {
+    const household = await getHousehold(call.household_id);
+    if (household) {
+      await recordConnectedCall({
+        callSid,
+        seniorPhone: household.senior_phone,
+        reason: "callback",
+        claimedIdentity: call.claimed_identity,
+      });
+    }
+  }
+
+  return { recorded: true, call, level: combined.level, score: combined.score, state, reply };
 }
 
 /**
@@ -399,7 +470,8 @@ async function appendSystemLine(callId: string, text: string): Promise<void> {
  * One pass of the caller-side hold loop. Returns the TwiML for the caller.
  *   pending, n < 4   Pause 10, Redirect hold-check?n+1
  *   pending, n = 4   record no_answer, then the safe word challenge
- *   denied           the HIGH reply (time-waster or blocked)
++
++ *   confirmed / no_answer  the safe word challenge (the word is still required)
  *   confirmed / no_answer  the safe word challenge (the word is still required)
  *   call already over  hang up
  */
@@ -407,6 +479,8 @@ export async function handleHoldCheck(args: {
   callSid: string;
   n: string | null | undefined;
   baseUrl: string;
+  /** Caller ID for the <Dial> to the senior when the callback was confirmed. */
+  twilioNumber?: string;
 }): Promise<string | null> {
   const { callSid, baseUrl } = args;
   const n = parseHoldN(args.n);
@@ -430,6 +504,16 @@ export async function handleHoldCheck(args: {
   switch (decision.kind) {
     case "wait":
       return holdTwiml(baseUrl, decision.next);
+
+    case "connected": {
+      // Confirmed by the family member: say the stored line, then dial the senior.
+      const household = await getHousehold(current.household_id);
+      if (!household) return hangupTwiml();
+      const said = lastSystemText(events);
+      return connectTwiml(household.senior_phone, args.twilioNumber ?? "", baseUrl, {
+        say: typeof said === "string" ? said : confirmedLine(null),
+      });
+    }
 
     case "denied": {
       if (current.state === "time_wasted") {

@@ -71,6 +71,7 @@ const STATE_TEXT: Record<CallRow["state"], string> = {
   screening: "Screening the caller",
   verified: "Caller verified",
   transferring: "Connecting to the family",
+  connected: "Put through to Grandma",
   scam_blocked: "Call not connected",
   time_wasted: "Keeping the caller busy",
   completed: "Call ended",

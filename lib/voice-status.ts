@@ -20,7 +20,7 @@ import { recordTimeWastedExit } from "@/lib/time-waster-exit";
 export const TERMINAL_STATUSES = ["completed", "busy", "failed", "no-answer", "canceled"] as const;
 
 /** Stored states that a status callback must never change. */
-export const FINAL_STATES: CallState[] = ["scam_blocked", "verified", "transferring", "completed"];
+export const FINAL_STATES: CallState[] = ["scam_blocked", "verified", "transferring", "connected", "completed"];
 
 /** The outcome that the stored state implies when the call ends. */
 export function outcomeFromState(call: Pick<CallRow, "state" | "outcome">): CallOutcome {
@@ -30,6 +30,8 @@ export function outcomeFromState(call: Pick<CallRow, "state" | "outcome">): Call
     case "verified":
     case "transferring":
       return "transferred";
+    case "connected":
+      return "connected";
     case "time_wasted":
       return "time_wasted";
     case "completed":

@@ -25,6 +25,7 @@ A request verb (read, give, confirm, need...) must be in the same sentence as th
 Bands: LOW 0-39 (connect or take message), MEDIUM 40-69 (take message + alert),
 HIGH 70+ (block, alert, report). Score = max(rules score, AI score). The AI may raise a
 score, never lower it. A correct safe word subtracts 40, floor 0, but never cancels
-callback_denied.
+callback_denied. A confirmed callback (press 2) also subtracts 40 and puts the caller through
+(state connected, no alert), unless any callback on the call was denied: a denial always wins.
 Measured: scripts/eval-detection.ts replays every fixture through the real engine
 (rules-only and with Gemini). See docs/kiro-evidence/06-detection-eval.md.

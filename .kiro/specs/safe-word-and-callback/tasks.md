@@ -215,6 +215,20 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
   - _Proof: `tests/safe-word.test.ts`: `hashSafeWord("Pumpkins!")` verifies
     against "pumpkin"._
   - _Deferred: Depends on the Settings page; the demo safe word is seeded with SQL._
+- [x] **22. A confirmed callback connects (R14).** `recordCallbackResult`
+  connects on `confirmed` unless any callback was denied or the call is
+  ended, blocked or in the persona: stores the line, state and outcome
+  `connected`, `recordConnectedCall` with reason "callback". `holdDecision`
+  returns `connected` and hold-check answers `<Say>` + `<Dial>`; a turn on a
+  connected call does the same; the dev phone's callback-answer returns
+  `reply` and the state. `alertCall` never alerts a connected call. /live
+  shows "Callback: confirmed" then "Connected"; the family phone's callback
+  card shows "Alex pressed 2 · it's me".
+  - _Proof: `tests/callback-confirmed.test.ts` (connects, one connected_call,
+    no alert; denied still blocks and alerts; confirmed after a denial does
+    not connect; hold-check dials; dev route returns the line; /live steps);
+    `tests/voice-turn.test.ts` (a turn on a connected call dials);
+    `tests/simulate-e2e.test.ts` (the grandchild scenario is put through, no alert)._
 
 ---
 
@@ -235,3 +249,4 @@ _A requirement whose tasks are all deferred is deferred with them. Task placemen
 - [ ] **R11** Score interaction. Hardcoded `false`; floor cancels credits. Tasks 5, 7.
 - [ ] **R12** Privacy. `MockTelephony` logs full numbers. Task 13.
 - [ ] **R13** Verification. No tests for any of this. Tasks 2, 3, 4b.
+- [x] **R14** A confirmed callback connects. Task 22.

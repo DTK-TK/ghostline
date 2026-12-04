@@ -140,10 +140,11 @@ describe("grandparent: the family check is denied", () => {
 });
 
 describe("grandchild: the family check is confirmed", () => {
-  it("records confirmed and still ends verified", async () => {
+  it("records confirmed and ends connected", async () => {
     const { call, status } = await run("grandchild");
     expect(status.callback).toBe("confirmed");
-    expect(call.state).toBe("verified");
+    // A confirmed callback puts the real grandchild through: no safe word needed.
+    expect(call.state).toBe("connected");
     expect(call.risk_level).toBe("low");
   });
 });

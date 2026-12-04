@@ -100,6 +100,8 @@ export const CallStateSchema = z.enum([
   "screening",
   "verified",
   "transferring",
+  // Put through after the family member confirmed the callback (press 2).
+  "connected",
   "scam_blocked",
   "time_wasted",
   "completed",
@@ -110,6 +112,8 @@ export const RiskLevelSchema = z.enum(["low", "medium", "high", "critical"]);
 
 export const CallOutcomeSchema = z.enum([
   "transferred",
+  // The callback confirmed it was really the family member: put through.
+  "connected",
   "blocked",
   "dropped",
   "time_wasted",

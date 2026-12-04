@@ -31,6 +31,7 @@ export async function POST(req: Request): Promise<Response> {
           callSid: params["CallSid"] ?? "",
           n: new URL(req.url).searchParams.get("n"),
           baseUrl: process.env.PUBLIC_BASE_URL ?? "",
+          twilioNumber: process.env.TWILIO_PHONE_NUMBER ?? params["To"] ?? "",
         });
         return twimlResponse(xml ?? errorFallbackTwiml());
       },

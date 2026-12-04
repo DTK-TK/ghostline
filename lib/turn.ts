@@ -23,7 +23,7 @@ import { recordConnectedCall } from "@/lib/connected-call";
 export const SILENCE_LIMIT = 2;
 
 /** States that accept no more conversation. */
-const TERMINAL: CallState[] = ["scam_blocked", "completed", "verified", "transferring"];
+const TERMINAL: CallState[] = ["scam_blocked", "completed", "verified", "transferring", "connected"];
 
 export type TurnSource = "twilio" | "dev" | "simulator";
 
@@ -58,6 +58,8 @@ export function terminalReply(state: CallState): string {
     case "verified":
     case "transferring":
       return "You have been connected to the resident. Have a good day!";
+    case "connected":
+      return "Putting you through to Grandma now.";
     case "scam_blocked":
       return "I'm not able to connect this call. Goodbye.";
     default:
@@ -109,9 +111,16 @@ export async function processTurn(input: TurnInput): Promise<TurnResult> {
   };
 
   if (TERMINAL.includes(call.state)) {
+    // Connected by a confirmed callback: repeat the line it stored, then the route dials.
+    const connectedLine =
+      call.state === "connected"
+        ? [...(await getCallEvents(call.id))]
+            .reverse()
+            .find((e) => e.type === "transcript" && e.payload["speaker"] === "system")?.payload["text"]
+        : undefined;
     return {
       ...base,
-      reply: terminalReply(call.state),
+      reply: typeof connectedLine === "string" ? connectedLine : terminalReply(call.state),
       nextState: call.state,
       silenceHangup: false,
       alreadyEnded: true,

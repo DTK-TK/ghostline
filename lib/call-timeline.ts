@@ -65,6 +65,7 @@ export function buildTimeline(events: CallEventRow[]): TimelineRow[] {
 
 const OUTCOME_TEXT: Record<CallOutcome, string> = {
   transferred: "Connected to the family",
+  connected: "Family confirmed by callback, then connected",
   blocked: "Call not connected",
   dropped: "Caller hung up",
   time_wasted: "Caller kept busy, then the call ended",

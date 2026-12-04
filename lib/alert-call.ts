@@ -10,7 +10,7 @@
  *           it would pass the message on): one MESSAGE SMS, at the transition
  *           (opts.messageTaken) or when the call has ended.
  *   MEDIUM  ended without a message: the risk alert, as before.
- *   A call put through to the resident sends nothing.
+ *   A call put through to the resident sends nothing. A call connected after a
  *   A call gets a message SMS or a scam alert, never both.
  *
  * Every trigger calls this same function. Sending is once per
@@ -34,7 +34,7 @@ export interface AlertCallOptions {
   messageTaken?: boolean;
 }
 
-const ENDED_STATES = ["completed", "scam_blocked", "verified", "transferring"];
+const ENDED_STATES = ["completed", "scam_blocked", "verified", "transferring", "connected"];
 
 function hasEnded(call: CallRow): boolean {
   return call.ended_at !== null || ENDED_STATES.includes(call.state);
@@ -120,6 +120,10 @@ export async function alertCall(callId: string, opts: AlertCallOptions = {}): Pr
   try {
     const call = await getCallById(callId);
     if (!call) return;
+
+    // The family member confirmed by callback and the call was put through:
+    // no scam alert and no message SMS, whatever the score was.
+    if (call.state === "connected" || call.outcome === "connected") return;
 
     // "critical" is reported as HIGH.
     const level = call.risk_level === "critical" ? "high" : call.risk_level;

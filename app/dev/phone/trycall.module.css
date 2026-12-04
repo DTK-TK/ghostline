@@ -65,3 +65,9 @@
 .people { display: flex; gap: 4px; margin-top: 6px; padding: 3px; border-radius: 9px; background: #141414; border: 1px solid #262626; }
 .person { min-height: 32px; padding: 0 14px; border-radius: 7px; border: 0; background: transparent; color: #a3a3a3; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .personOn { background: #1f1f1f; color: #fafafa; }
+/* Callback call card on the family member's phone, with their answer. */
+.callbackCard { align-self: stretch; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #141414; border: 1px solid #262626; font-size: 15px; line-height: 1.5; }
+.callbackTitle { font-weight: 600; }
+.answerYes { color: #6ee7b7; font-weight: 500; }
+.answerNo { color: #f87171; font-weight: 500; }
+.answerWait { color: #8a8a8a; }

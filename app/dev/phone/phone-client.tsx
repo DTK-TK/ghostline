@@ -79,6 +79,8 @@ interface CallbackAnswerResponse {
   riskScore?: number;
   riskLevel?: string;
   state?: string;
+  /** Set when a confirmed callback put the caller through. */
+  reply?: string;
   error?: string;
 }
 
@@ -130,6 +132,8 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   const [debugOn, setDebugOn] = useState(false);
   // Whose phone the family-phone panel shows (full name), null = the first one.
   const [personName, setPersonName] = useState<string | null>(null);
+  // The family member's answer per call (digit), for the family phone's callback card.
+  const [callbackAnswers, setCallbackAnswers] = useState<Record<string, string>>({});
   const voiceRef = useRef<VoiceHandle | null>(null);
   const voiceOutRef = useRef<VoiceOutput | null>(null);
   // Always the latest handleSend, so a voice result never calls a stale closure.
@@ -232,7 +236,7 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
 
       // time_wasted is NOT terminal: the persona keeps talking until the
       // engine ends the call (state "completed").
-      const terminal = ["scam_blocked", "completed", "verified", "transferring"];
+      const terminal = ["scam_blocked", "completed", "verified", "transferring", "connected"];
       if ((json.state && terminal.includes(json.state)) || json.hangup === true) {
         setPhase("ended");
         // Let the goodbye finish; only cancel speech for a user hang-up.
@@ -375,7 +379,12 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
           : prev,
       );
 
-      if (json.state === "scam_blocked") setPhase("ended");
+      // The family phone's callback card shows the answer (matched by call sid).
+      setCallbackAnswers((prev) => ({ ...prev, [activeCall.callSid]: button.digit }));
+      // Confirmed: Ghostline says the putting-through line now, without the caller
+      // speaking again, and the call ends here (the server is told via the hang-up effect).
+      if (json.reply) pushGhostline(json.reply);
+      if (json.state === "scam_blocked" || json.state === "connected") setPhase("ended");
     } catch (err) {
       pushSystem(`Network error: ${err instanceof Error ? err.message : "unknown"}`);
     }
@@ -433,6 +442,29 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   const person = people.find((m) => m.name === personName) ?? people[0] ?? null;
   const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
 
+  // The callback call on the family member's phone, and what they pressed.
+  const callbackSms = (m: MockMessageRow): ViewSms => {
+    let body: { originalCallSid?: unknown; claimedName?: unknown } = {};
+    try {
+      body = JSON.parse(m.body) as typeof body;
+    } catch {
+      /* malformed row: show the card without details */
+    }
+    const claimed = typeof body.claimedName === "string" && body.claimedName.trim() ? body.claimedName.trim() : "someone";
+    const answerer = people.find((p) => p.phone === m.to_number);
+    const digit = typeof body.originalCallSid === "string" ? callbackAnswers[body.originalCallSid] : undefined;
+    const pressed =
+      digit === "2" ? "pressed 2 · it's me" : digit === "1" ? "pressed 1 · not me" : digit === "0" ? "did not answer" : null;
+    return {
+      id: m.id,
+      kind: "callback",
+      view: describeSms(""),
+      detail: `Ghostline asked if ${claimed === "someone" ? "the caller" : claimed} is really calling.`,
+      answer: pressed ? `${answerer ? firstName(answerer.name) : "They"} ${pressed}` : "Waiting for an answer",
+      answerTone: digit === "2" ? "yes" : digit === "1" ? "no" : undefined,
+    };
+  };
+
   // Oldest first, newest at the bottom, like a phone. Only this call's texts
   // once a call has started; before that, the last two. A put-through call
   // goes to Grandma's line, so it shows on every family phone.
@@ -450,13 +482,9 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
           view: describeSms(""),
           detail: m.body.replace(/^Ghostline put through a call /, "").replace(/^from /, "From "),
         }
-      : {
-          id: m.id,
-          view:
-            m.kind === "sms"
-              ? describeSms(m.body)
-              : { ...describeSms("Ghostline is calling this phone to check the caller is really family."), kind: "plain" as const },
-        },
+      : m.kind === "callback_call"
+        ? callbackSms(m)
+        : { id: m.id, view: describeSms(m.body) },
   );
   const latest = shown[shown.length - 1];
   const smsStamp = latest ? `${formatSmsTime(latest.created_at)} · simulated` : null;

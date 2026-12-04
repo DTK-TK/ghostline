@@ -15,9 +15,12 @@ export interface ViewSms {
   id: string;
   view: SmsView;
   /** "connected": Ghostline put the call through (a mock connected_call row). */
-  kind?: "sms" | "connected";
+  kind?: "sms" | "connected" | "callback";
   /** Connected card: who was put through, e.g. "from Emma (safe word correct)". */
   detail?: string;
+  /** Callback card: the family member's answer, e.g. "Alex pressed 2 · it's me". */
+  answer?: string;
+  answerTone?: "yes" | "no";
 }
 
 export interface PhoneViewProps {
@@ -55,8 +58,20 @@ function ConnectedCard({ sms, delay }: { sms: ViewSms; delay: string }) {
   );
 }
 
+function CallbackCard({ sms, delay }: { sms: ViewSms; delay: string }) {
+  const tone = sms.answerTone === "yes" ? s.answerYes : sms.answerTone === "no" ? s.answerNo : s.answerWait;
+  return (
+    <div className={`up ${s.callbackCard}`} style={{ animationDelay: delay }} data-testid="callback-call">
+      <span className={s.callbackTitle}>Callback call from Ghostline</span>
+      {sms.detail ? <span className={s.connectedText}>{sms.detail}</span> : null}
+      {sms.answer ? <span className={tone} data-testid="callback-answer">{sms.answer}</span> : null}
+    </div>
+  );
+}
+
 function SmsBubble({ sms, delay }: { sms: ViewSms; delay: string }) {
   if (sms.kind === "connected") return <ConnectedCard sms={sms} delay={delay} />;
+  if (sms.kind === "callback") return <CallbackCard sms={sms} delay={delay} />;
   const v = sms.view;
   const cls = v.level === "HIGH" ? s.smsHigh : v.level === "MEDIUM" ? s.smsMedium : s.smsLow;
   return (

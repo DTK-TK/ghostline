@@ -142,7 +142,7 @@ POST /api/voice/callback?originalCallSid=..&claimedName=..
 | Request | Result |
 |---|---|
 | `Digits=1` | `denied`: +100, HIGH flow |
-| `Digits=2` | `confirmed`: -40 |
+| `Digits=2` | `confirmed`: -40, then connected (R14) |
 | other digit | repeat prompt once, then `no_answer` |
 | no `Digits`, `CallStatus` in no-answer, busy, failed, canceled, completed | `no_answer` (only if no result exists) |
 
@@ -171,7 +171,7 @@ after `no_answer` is ignored because the first result wins.
 turn (starts callback): Say "Please hold one moment." / Pause 10 / Redirect hold-check?n=1
 hold-check?n=k:
   result denied     -> HIGH TwiML (time-waster or block)
-  result confirmed  -> re-score, then connect if LOW, otherwise per band
+  result confirmed  -> re-score, then connect (state "connected"), unless any callback was denied (R14)
   pending, k < 4    -> Pause 10 / Redirect hold-check?n=k+1
   pending, k = 4    -> record no_answer, Say "Thank you for waiting.", Gather (normal screening)
   call already ended -> Hangup
