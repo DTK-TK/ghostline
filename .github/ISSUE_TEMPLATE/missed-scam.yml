@@ -1,0 +1,81 @@
+name: "Report a scam script"
+description: "Share a scam call Ghostline should catch. We turn reports into test calls for the detection eval."
+title: "[Scam script] "
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for helping. Paraphrase or quote what the caller said. Do not include real phone numbers, names, addresses or account details."
+
+  - type: textarea
+    id: caller_lines
+    attributes:
+      label: "What did the caller say?"
+      description: "One line per thing the caller said, in order. Each line becomes one caller turn in the test call."
+      placeholder: |
+        Grandma, it's me. I'm in trouble...
+        I was in an accident and I'm at the police station.
+        I need bail money tonight. Please don't tell Mom.
+        Can you buy gift cards and read me the numbers?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scam_type
+    attributes:
+      label: "Type of scam"
+      options:
+        - "Grandparent / family emergency"
+        - "Bank or card fraud department"
+        - "Government or CRA impersonation"
+        - "Police, sheriff or court"
+        - "Tech support"
+        - "Utility or hydro shutoff"
+        - "Delivery fee"
+        - "Extended warranty"
+        - "Prize or upfront fee"
+        - "Investment"
+        - "Romance"
+        - "Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: heard_from
+    attributes:
+      label: "Where did you hear about it?"
+      options:
+        - "It happened to me or my family"
+        - "News or police warning"
+        - "Bank or government notice"
+        - "Other"
+    validations:
+      required: false
+
+  - type: input
+    id: source_link
+    attributes:
+      label: "Link to a source (optional)"
+      description: "A news article or police warning about this scam."
+      placeholder: "https://"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: ghostline_result
+    attributes:
+      label: "Did you try it in Ghostline?"
+      options:
+        - "No"
+        - "Yes – it scored LOW"
+        - "Yes – it scored MEDIUM"
+        - "Yes – it scored HIGH"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: "Privacy"
+      options:
+        - label: "I removed real names, phone numbers, addresses and account details."
+          required: true

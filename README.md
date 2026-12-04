@@ -105,6 +105,8 @@ Fixtures: **30 core** calls (15 scams, 15 legitimate) + **40 eval** calls writte
 - **Read the caveats.** One person wrote the calls and the rules, so a 100% holdout does not prove the rules generalise. The set is small and now saturated. Gemini is not fully deterministic (a repeat run can differ by a fixture). There is no blind set yet. The doc says all of this in more detail.
 - A rules-only version of this check runs in the test suite (`tests/detection-eval-fixtures.test.ts`), so a rule change that drops a scam below HIGH fails the build.
 
+Heard a scam Ghostline should catch? [Report a scam script](../../issues/new?template=missed-scam.yml). Reports become new test calls in the eval.
+
 ## How we used Kiro
 
 Everything below is in this repo. The honest history, with commits and what went wrong, is in [`KIRO_LOG.md`](KIRO_LOG.md). The reports from Kiro sessions are saved, verbatim, in [`docs/kiro-evidence/`](docs/kiro-evidence/README.md).
