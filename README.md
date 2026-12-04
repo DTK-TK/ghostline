@@ -7,7 +7,7 @@ Ghostline resurrects the answering machine as an AI call screener that protects 
 Kiroween 2026, **Resurrection** category (dead tech brought back to life). Built by a team of students with Kiro.
 Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/ghostline | License: MIT
 
-## Try it (judges)
+## Try it (judges) 
 
 - **Live site:** https://ghostline-fmcr.vercel.app
 - **Passcode:** `ghost-demo-2026`. The landing page is public: press **Try the live demo**, then enter it. (The landing page also shows it to judges, on this demo site only.)
