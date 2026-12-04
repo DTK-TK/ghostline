@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/banner.svg" width="100%" alt="GHOSTLINE answering machine display: 1 new message. The answering machine that fights back."></p>
+<img src="docs/assets/banner.svg" alt="Ghostline: the answering machine that fights back" width="100%">
 
 > You've reached the Sun residence. This call is screened by Ghostline. Please say your name and why you're calling.
 
