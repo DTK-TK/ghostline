@@ -69,7 +69,7 @@ export function callbackText(status: CallbackStatus, target: string | null): str
 const STATE_TEXT: Record<CallRow["state"], string> = {
   initiated: "Call started",
   screening: "Screening the caller",
-  verified: "Caller verified",
+  verified: "Put through to Grandma",
   transferring: "Connecting to the family",
   connected: "Put through to Grandma",
   scam_blocked: "Call not connected",

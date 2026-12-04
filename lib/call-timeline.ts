@@ -64,8 +64,9 @@ export function buildTimeline(events: CallEventRow[]): TimelineRow[] {
 }
 
 const OUTCOME_TEXT: Record<CallOutcome, string> = {
-  transferred: "Connected to the family",
-  connected: "Family confirmed by callback, then connected",
+  // Safe word (transferred) and confirmed callback (connected) read the same.
+  transferred: "Put through to Grandma",
+  connected: "Put through to Grandma",
   blocked: "Call not connected",
   dropped: "Caller hung up",
   time_wasted: "Caller kept busy, then the call ended",
@@ -77,4 +78,11 @@ const OUTCOME_TEXT: Record<CallOutcome, string> = {
 export function outcomeText(outcome: CallOutcome | null, ended: boolean): string {
   if (!outcome) return ended ? "Not recorded" : "Call in progress";
   return OUTCOME_TEXT[outcome] ?? "Not recorded";
+}
+
+/** Short outcome label for the Calls list. A call put through reads the same either way. */
+export function outcomeLabel(outcome: string | null): string {
+  if (!outcome) return "In progress";
+  if (outcome === "transferred" || outcome === "connected") return "Put through to Grandma";
+  return outcome;
 }

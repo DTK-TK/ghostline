@@ -112,8 +112,11 @@ non-empty `claimed_identity`) and the household has a family member with
 1. Ghostline appends a `callback_started` event (with the target phone, never
    logged) before dialling.
 2. It places an outbound call through the telephony provider
-   (`getTelephony().startCallbackCall`) to the first callback target. This
-   works with Twilio and with `MockTelephony`.
+   (`getTelephony().startCallbackCall`). It phones the family member whose
+   first name matches the claimed name ("it's Alex" calls Alex), even one who
+   is not the callback target; with no match, the first callback target. The
+   same person is named in R14's "<name> confirmed" line. This works with
+   Twilio and with `MockTelephony`.
 3. The family member hears:
    "This is Ghostline. Someone saying they are <name> is calling <family
    name> right now. Press 1 if you are safe and NOT calling. Press 2 if it

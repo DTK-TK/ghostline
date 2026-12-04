@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { outcomeLabel } from "@/lib/call-timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,7 +97,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
                 <TableCell>{r.score ?? "-"}</TableCell>
                 <TableCell>
                   <span className="flex items-center gap-2">
-                    {r.outcome ?? "In progress"}
+                    {outcomeLabel(r.outcome)}
                     {r.simulated && (
                       <Badge variant="outline" className="h-auto text-base">
                         SIMULATED

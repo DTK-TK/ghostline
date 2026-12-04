@@ -18,10 +18,11 @@ import {
   getCallBySid,
   getCallEvents,
   getCallbackTargets,
+  getFamilyMembers,
   getHousehold,
   updateCall,
 } from "@/lib/db";
-import type { CallEventRow, CallOutcome, CallRow, CallState, HouseholdRow, RiskLevel } from "@/lib/db";
+import type { CallEventRow, CallOutcome, CallRow, CallState, FamilyMemberRow, HouseholdRow, RiskLevel } from "@/lib/db";
 import { enterHighRisk } from "@/lib/time-waster";
 import { getTelephony } from "@/lib/providers";
 import { alertCall } from "@/lib/alert-call";
@@ -45,6 +46,7 @@ import {
 } from "@/lib/twiml";
 import { SAFE_WORD_CHALLENGE, TIME_WASTER_REPLY, isChallengeLine } from "@/lib/safe-word-phase";
 import { recordConnectedCall } from "@/lib/connected-call";
+import { cleanClaimedName } from "@/lib/claimed-identity";
 
 export type CallbackOutcome = "denied" | "confirmed" | "no_answer";
 
@@ -149,13 +151,44 @@ export function holdDecision(
 }
 
 // ---------------------------------------------------------------------------
+// Who gets the callback
+// ---------------------------------------------------------------------------
+
+const firstNameOf = (name: string): string => (name.trim().split(/\s+/)[0] ?? "").toLowerCase();
+
+/**
+ * The family member to phone. When the caller claims a name that matches a
+ * family member ("it's Alex" and Alex Sun), that person is called, whether or
+ * not they are the household's callback target: they are the one who can say
+ * "it's me" or "not me". Otherwise the first callback target. Matching is on
+ * the first name, case-insensitive. Null when nobody can be phoned.
+ */
+export async function pickCallbackTarget(
+  householdId: string,
+  claimedName: string | null | undefined,
+): Promise<FamilyMemberRow | null> {
+  const wanted = cleanName(claimedName);
+  if (wanted) {
+    try {
+      const match = (await getFamilyMembers(householdId)).find(
+        (m) => m.phone && firstNameOf(m.name) === firstNameOf(wanted),
+      );
+      if (match) return match;
+    } catch {
+      console.error("[callback] could not load family members");
+    }
+  }
+  return (await getCallbackTargets(householdId))[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------
 // startCallback
 // ---------------------------------------------------------------------------
 
 export type StartCallbackResult = "started" | "no_answer" | "skipped";
 
 /**
- * Phone the first callback target. Guard: once per call ("skipped" when a
+ * Phone the family member whose name the caller claimed, else the first callback target (pickCallbackTarget). Guard: once per call ("skipped" when a
  * callback was already started). The callback never skips for a missing name:
  * with no clean name it asks about "someone" (audit fix #11). No target, or a
  * provider error, writes callback_result "no_answer" so the caller is never
@@ -178,7 +211,7 @@ export async function startCallback(args: {
 
   let targetPhone: string | null = null;
   try {
-    targetPhone = (await getCallbackTargets(household.id))[0]?.phone ?? null;
+    targetPhone = (await pickCallbackTarget(household.id, args.claimedName))?.phone ?? null;
   } catch {
     console.error("[callback] could not load callback targets");
   }
@@ -378,7 +411,8 @@ export async function recordCallbackResult(
   ) {
     let confirmer: string | null = null;
     try {
-      confirmer = (await getCallbackTargets(call.household_id))[0]?.name ?? null;
+      // The same person startCallback phoned: the one whose name the caller claimed.
+      confirmer = (await pickCallbackTarget(call.household_id, cleanClaimedName(call.claimed_identity)))?.name ?? null;
     } catch {
       console.error("[callback] could not load the callback target name");
     }

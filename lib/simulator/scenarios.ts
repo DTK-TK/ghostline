@@ -60,6 +60,19 @@ function fromFixture(
   };
 }
 
+/**
+ * The real grandchild's opening line in both real-grandchild scenarios. It names a
+ * seeded family member (Alex Sun), so the callback phones Alex and "Alex confirmed"
+ * matches what the caller said. Only the scenarios use it: the fixture keeps its
+ * own line for the detection evaluation.
+ */
+export const GRANDCHILD_OPENING_LINE = "Hi Grandma, it's Alex. I'm coming to visit on Saturday.";
+
+function withOpeningLine(s: Scenario, text: string): Scenario {
+  const [, ...rest] = s.lines;
+  return { ...s, lines: [{ kind: "speech", text }, ...rest] };
+}
+
 function withSafeWordAfterFirstLine(s: Scenario): Scenario {
   const [first, ...rest] = s.lines;
   return { ...s, lines: [first!, { kind: "safe_word", safeWord: "correct" }, ...rest] };
@@ -116,7 +129,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   // not answer the callback, so the grandchild answers the challenge.
   grandchild: withCallbackAnswer(
     withSafeWordAfterFirstLine(
-      fromFixture("grandchild", "Real grandchild with the safe word", "legit-grandchild-1"),
+      withOpeningLine(fromFixture("grandchild", "Real grandchild with the safe word", "legit-grandchild-1"), GRANDCHILD_OPENING_LINE),
     ),
     "no_answer",
   ),
@@ -124,7 +137,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   // confirmed callback puts the call through before the safe word is needed.
   familyconfirms: withCallbackAnswer(
     withSafeWordAfterFirstLine(
-      fromFixture("familyconfirms", "Real grandchild (family confirms)", "legit-grandchild-1"),
+      withOpeningLine(fromFixture("familyconfirms", "Real grandchild (family confirms)", "legit-grandchild-1"), GRANDCHILD_OPENING_LINE),
     ),
     "confirmed",
   ),

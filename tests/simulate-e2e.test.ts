@@ -233,6 +233,8 @@ describe("the two real-grandchild paths", () => {
   ])("%s is put through once (%s), with no alert or message SMS", async (id, reason) => {
     const call = await run(id);
     expect(["verified", "connected"]).toContain(call.state);
+    // The caller claims a seeded family member, so the callback and the line match.
+    expect(call.claimed_identity).toBe("Alex");
     expect(mem.connected).toHaveLength(1);
     expect(mem.connected[0]).toMatchObject({ callSid: call.call_sid, to: "+15550000000", info: { reason } });
     expect(mem.sms).toEqual([]);

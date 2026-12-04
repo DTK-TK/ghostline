@@ -82,9 +82,11 @@ export function buildSteps(status: LiveStatus, alerts: number, now: number, who 
   });
 
   const sw = status.safeWord;
-  // Put through after a confirmed callback: the safe word was not needed.
-  const connected = status.state === "connected";
-  const skipSafeWord = connected && sw !== "passed" && sw !== "failed";
+  // Put through, by a confirmed callback (connected) or the safe word (verified):
+  // both read the same. After a confirmed callback the safe word was not needed.
+  const putThrough = status.state === "connected" || status.state === "verified" || status.state === "transferring";
+  const byCallback = status.state === "connected";
+  const skipSafeWord = byCallback && sw !== "passed" && sw !== "failed";
   steps.push({
     id: "safe_word",
     title: skipSafeWord ? "Safe word" : "Safe word asked",
@@ -122,14 +124,20 @@ export function buildSteps(status: LiveStatus, alerts: number, now: number, who 
     });
   }
 
-  if (connected) {
+  if (putThrough) {
     steps.push({ id: "connected", title: "Connected", detail: "Put through to Grandma", state: "done" });
   }
   steps.push({
     id: "alert",
     title: "Family alert",
-    detail: connected ? "Not needed: the family confirmed" : alerts > 0 ? "Sent to the family" : "Sends when the call ends",
-    state: connected || alerts > 0 ? "done" : "pending",
+    detail: putThrough
+      ? byCallback
+        ? "Not needed: the family confirmed"
+        : "Not needed: safe word correct"
+      : alerts > 0
+        ? "Sent to the family"
+        : "Sends when the call ends",
+    state: putThrough || alerts > 0 ? "done" : "pending",
   });
   void now;
   return steps;
