@@ -115,7 +115,7 @@ describe("verified and connected read the same", () => {
     expect(outcomeLabel("transferred")).toBe("Put through to Grandma");
     expect(outcomeLabel("connected")).toBe("Put through to Grandma");
     expect(outcomeLabel(null)).toBe("In progress");
-    expect(outcomeLabel("blocked")).toBe("blocked");
+    expect(outcomeLabel("blocked")).toBe("Call not connected");
     expect(outcomeText("transferred", true)).toBe(outcomeText("connected", true));
     expect(stateText("verified")).toBe(stateText("connected"));
   });

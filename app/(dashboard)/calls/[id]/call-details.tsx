@@ -6,6 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildTimeline, outcomeText } from "@/lib/call-timeline";
 import { formatStart } from "@/lib/format-start";
+import { LocalTime } from "@/components/site/local-time";
+
+/** Time of day in the viewer's zone, for the timeline. */
+const clockTime = (iso: string): string => new Date(iso).toLocaleTimeString();
 import { connectionView } from "@/lib/live-format";
 import type { LivePayload } from "@/lib/live-poll";
 import { deriveLiveStatus } from "@/lib/live-status";
@@ -63,11 +67,11 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
             <span className="font-mono text-base font-normal text-muted-foreground">{call.from_number}</span>
             {status.simulated ? (
               <Badge variant="outline" className="h-auto px-3 py-1 text-base">
-                SIMULATED
+                Demo call
               </Badge>
             ) : null}
           </CardTitle>
-          <p className="text-base text-muted-foreground">Started {formatStart(call.started_at)}</p>
+          <p className="text-base text-muted-foreground">Started <LocalTime iso={call.started_at} format={formatStart} /></p>
         </CardHeader>
         <CardContent className="space-y-4">
           <RiskMeter level={status.level} score={status.score} />
@@ -135,7 +139,7 @@ export function CallDetails({ callId, initial }: { callId: string; initial: Live
               {timeline.map((t) => (
                 <li key={t.id} className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
                   <time dateTime={t.at} className="font-mono text-muted-foreground">
-                    {new Date(t.at).toLocaleTimeString()}
+                    <LocalTime iso={t.at} format={clockTime} />
                   </time>
                   <span>{t.text}</span>
                 </li>

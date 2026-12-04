@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import type { CallsPageData } from "@/lib/calls-list";
 import { formatStart } from "@/lib/format-start";
+import { LocalTime } from "@/components/site/local-time";
 import { riskDisplay } from "@/lib/risk-display";
 import { displaySeconds, formatMmSs, type TimeWastedSummary } from "@/lib/time-waster";
 import { useNow } from "@/lib/use-now";
@@ -83,7 +84,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
             const risk = r.level ? riskDisplay(r.level) : null;
             return (
               <TableRow key={r.id}>
-                <TableCell suppressHydrationWarning>{formatStart(r.startedAt)}</TableCell>
+                <TableCell><LocalTime iso={r.startedAt} format={formatStart} /></TableCell>
                 <TableCell className="font-mono">{r.from}</TableCell>
                 <TableCell>{r.claimedIdentity ?? "Unknown"}</TableCell>
                 <TableCell>
@@ -100,7 +101,7 @@ export function CallsTable({ initial }: { initial: CallsPageData }) {
                     {outcomeLabel(r.outcome)}
                     {r.simulated && (
                       <Badge variant="outline" className="h-auto text-base">
-                        SIMULATED
+                        Demo call
                       </Badge>
                     )}
                   </span>

@@ -63,26 +63,29 @@ export function buildTimeline(events: CallEventRow[]): TimelineRow[] {
   return rows;
 }
 
-const OUTCOME_TEXT: Record<CallOutcome, string> = {
-  // Safe word (transferred) and confirmed callback (connected) read the same.
+/**
+ * Plain labels for call outcomes, shared by the Calls list, the call details
+ * and anything else that shows an outcome. A call put through reads the same
+ * whether the safe word (transferred) or a confirmed callback (connected) did it.
+ * Display only: the stored outcome values do not change.
+ */
+const OUTCOME_LABEL: Record<CallOutcome | "message_taken", string> = {
   transferred: "Put through to Grandma",
   connected: "Put through to Grandma",
-  blocked: "Call not connected",
+  time_wasted: "Scammer kept busy",
+  abandoned: "Caller hung up",
   dropped: "Caller hung up",
-  time_wasted: "Caller kept busy, then the call ended",
+  message_taken: "Message taken",
+  ended: "Ended",
+  blocked: "Call not connected",
   unknown: "Not recorded",
-  ended: "Call ended normally",
-  abandoned: "Caller left without finishing (no activity for 10 minutes)",
 };
-
 export function outcomeText(outcome: CallOutcome | null, ended: boolean): string {
   if (!outcome) return ended ? "Not recorded" : "Call in progress";
-  return OUTCOME_TEXT[outcome] ?? "Not recorded";
+  return OUTCOME_LABEL[outcome] ?? "Not recorded";
 }
-
-/** Short outcome label for the Calls list. A call put through reads the same either way. */
+/** Short outcome label for the Calls list. Never shows a raw stored value. */
 export function outcomeLabel(outcome: string | null): string {
   if (!outcome) return "In progress";
-  if (outcome === "transferred" || outcome === "connected") return "Put through to Grandma";
-  return outcome;
+  return (OUTCOME_LABEL as Record<string, string>)[outcome] ?? "Not recorded";
 }
