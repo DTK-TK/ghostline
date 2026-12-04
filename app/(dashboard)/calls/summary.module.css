@@ -1,0 +1,54 @@
+/* "Grandma's calls this week" on /calls. Redesign palette: #111 cards, #262626
+   borders, #a3a3a3 muted text, red only for scams, green only for safe outcomes. */
+.section { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; /* + the page's 16px = 32px to the table */ }
+.title { margin: 0; font-size: 20px; font-weight: 600; color: #fafafa; letter-spacing: -0.01em; }
+.subtitle { margin: 2px 0 0; font-size: 14px; color: #a3a3a3; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  border-radius: 12px;
+  border: 1px solid #262626;
+  background: #111;
+  min-width: 0;
+}
+.num {
+  font-family: var(--font-jetbrains), "JetBrains Mono", monospace;
+  font-size: 32px;
+  line-height: 1.15;
+  color: #fafafa;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.unit { font-size: 18px; color: #a3a3a3; margin-left: 6px; }
+.label { font-size: 13px; color: #a3a3a3; line-height: 1.4; }
+.red { color: #f87171; }
+.green { color: #6ee7b7; }
+
+.latest { border-left: 3px solid #f87171; gap: 8px; }
+/* Lines reserved (1 on desktop, 4 on phones), so the card does not grow when the sentence arrives. */
+.sentence { margin: 0; font-size: 15px; line-height: 1.5; color: #fafafa; min-height: 1.5em; }
+.link { align-self: flex-start; font-size: 14px; font-weight: 500; color: #6ee7b7; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+.note { font-size: 14px; color: #a3a3a3; }
+
+.empty { font-size: 15px; color: #a3a3a3; }
+
+/* Loading: the same box, grey, contents kept for size but invisible. */
+.skeleton { background: #161616; }
+.skeleton > * { visibility: hidden; }
+
+/* Cards fade in, 60ms apart. */
+.fade { opacity: 0; animation: fadeIn 0.4s ease-out forwards; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .fade { animation: none; opacity: 1; }
+}
+
+@media (max-width: 767px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sentence { min-height: 6em; }
+  .link, .note { display: inline-flex; align-items: center; min-height: 44px; }
+}
