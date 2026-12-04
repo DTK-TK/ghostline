@@ -1,4 +1,8 @@
-<img width="1500" height="1000" alt="08_landing" src="https://github.com/user-attachments/assets/12b0936a-f652-40ed-82d8-453fce5b7350" />
+<p align="center"><img src="docs/assets/banner.svg" width="100%" alt="GHOSTLINE answering machine display: 1 new message. The answering machine that fights back."></p>
+
+> You've reached the Sun residence. This call is screened by Ghostline. Please say your name and why you're calling.
+
+![Kiroween 2026](https://img.shields.io/badge/Kiroween_2026-262626?style=flat) ![Resurrection](https://img.shields.io/badge/Resurrection-262626?style=flat) [![MIT](https://img.shields.io/badge/MIT-262626?style=flat)](LICENSE)
 
 # Ghostline
 
@@ -8,6 +12,9 @@ Kiroween 2026, **Resurrection** category (dead tech brought back to life). Built
 Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/ghostline | License: MIT
 
 ## Try it (judges) 
+
+<img width="1500" height="1000" alt="The Ghostline landing page" src="https://github.com/user-attachments/assets/12b0936a-f652-40ed-82d8-453fce5b7350" />
+
 
 - **Live site:** https://ghostline-fmcr.vercel.app
 - **Passcode:** `ghost-demo-2026`. The landing page is public: press **Try the live demo**, then enter it. (The landing page also shows it to judges, on this demo site only.)
@@ -37,6 +44,22 @@ Every call reaches Ghostline first.
 4. **Callback check.** Ghostline phones a family member and asks: **Press 1 if you are safe and NOT calling. Press 2 if it really is you.** Press 1 = denied, which forces HIGH. Press 2 = confirmed: Ghostline tells the caller who confirmed and puts them straight through to Grandma, with no safe word needed and no alert. A denial from any family member always wins. No answer changes nothing.
 5. **Time-waster persona.** On a HIGH call, a slow, chatty grandmother keeps the scammer talking for at most 180 seconds, changing her stalling tactic every turn (mishearing, lost glasses, the cat, the kettle, spelling their name, a long story, putting the phone down), then ends politely. With the setting off, a HIGH call is blocked.
 6. **Alert SMS, money-move checklist and fraud report.** On MEDIUM or HIGH each family member gets one SMS (320 characters at most, ASCII, dashboard link last) that says what kind of scam it looks like. If a payment method came up, a second SMS gives four steps to protect the money. After a HIGH call Ghostline builds a report at `/reports/[id]` for the family to file.
+
+```mermaid
+flowchart TD
+    call["Incoming call"] --> known{"Known contact?"}
+    known -- "yes" --> ring["Ring through to Grandma"]
+    known -- "no" --> screen["Screened and scored"]
+    screen --> family{"Claims to be family?"}
+    family -- "yes" --> check["Safe word and callback"]
+    check -- "Press 2: it is me, or correct safe word" --> through["Put through to Grandma"]
+    check -- "Press 1: not me, or wrong safe word" --> high["HIGH risk"]
+    family -- "no" --> level{"Risk level"}
+    level -- "HIGH" --> high
+    level -- "LOW" --> message["Take a message"]
+    high --> grandma["Grandma time-waster"]
+    grandma --> alerts["SMS alerts + fraud report"]
+```
 
 ## Detection results
 
@@ -205,3 +228,5 @@ Abandoned calls close themselves: a call with no activity for 10 minutes becomes
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+<p align="center"><em>Beep. End of messages.</em></p>
