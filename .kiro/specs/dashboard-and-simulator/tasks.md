@@ -72,6 +72,7 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
     without a session._
   - _MVP, build item 4: Access control, now one passcode._
   - _Re-plan: Decision: migration 0004 enables RLS on every table with NO policies. proxy.ts checks DASHBOARD_PASSCODE and stores a derived value in an httpOnly cookie; it covers all dashboard pages, /calls/*, /reports/*, settings routes and the live polling route. Twilio webhooks (/api/voice/*, /api/sms/*) stay outside it and keep the X-Twilio-Signature check. Deferred: Supabase Auth, anonymous sessions, signed SMS tokens, family_members.user_id, calls_read/events_read policies. Proof changes to: the anon key reads no rows from any table; a request without the cookie is redirected to the passcode page; a wrong passcode is refused._
+  - _Proof now (re-plan): `tests/dashboard-auth.test.ts` (no cookie redirects to /unlock, a wrong passcode is refused) and `scripts/check-anon-rls.mjs` (the anon key reads no rows). `tests/settings.test.ts` was never written: there is no settings page._
 
 - [x] **14. Migration columns.** `calls.is_simulated`, `households.is_demo`;
   seed marks the demo household `is_demo = true`; schema types updated.
@@ -265,10 +266,11 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
     its details clears it, a second call lights it again without a reload._
   - _Deferred: Unread dot; a simple version can follow if time allows._
 
-- [ ] **22. Dev phone and inbox tests.** Route tests for start, turn, callback-answer
+- [x] **22. Dev phone and inbox tests.** Route tests for start, turn, callback-answer
   and inbox using the helpers in `tests/helpers/voice.ts` style.
   - _Proof: `npx vitest run tests/dev-phone.test.ts` passes._
   - _Deferred: Dev tool coverage; the manual check in task 24 covers the demo._
+  - _Done in several files rather than one `tests/dev-phone.test.ts`. Proof: `tests/dev-gate.test.ts`, `tests/demo-mode-dev-access.test.ts` (start, turn, inbox), `tests/dev-phone-callback.test.ts` (turn), `tests/dev-callback-answer.test.ts` (callback-answer), `tests/alerts-once.test.ts` (inbox masking)._
 
 - [ ] **23. Accessibility pass.** Names on every control, `aria-live="polite"` on the
   transcript and status areas, focus styles, text size, colour plus label for every
@@ -281,25 +283,39 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 ## Requirement checklist (checked against the code)
 
+_Audit checklist from 2026-11-26 (codebase inventory, `docs/kiro-evidence/02-inventory.md`). Items fixed by the tasks above are ticked; anything still open is a known gap._
+
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [ ] **R1** Who can see what. No RLS, no sign-in. Task 2.
-- [ ] **R2** Layout and theme. No header; theme tokens missing. Tasks 1, 5.
-- [ ] **R3** Live page. Does not exist. Tasks 4, 7.
+- [x] **R1** Who can see what. No RLS, no sign-in. Task 2.
+  - _Fixed by task 2 (re-plan: one passcode, RLS on with no policies). Proof: `tests/dashboard-auth.test.ts`, `tests/landing-page.test.tsx`; `scripts/check-anon-rls.mjs`._
+- [x] **R2** Layout and theme. No header; theme tokens missing. Tasks 1, 5.
+  - _Fixed: shared header and dark theme tokens. Proof: `tests/demo-mode-ui.test.tsx`, `tests/ui-accessibility.test.ts`._
+- [x] **R3** Live page. Does not exist. Tasks 4, 7.
+  - _Fixed. Proof: `tests/live-status.test.ts`, `tests/live-last-call.test.tsx`._
 - [ ] **R4** Real-time behaviour. No client code. Task 6.
-- [ ] **R5** Calls page. Does not exist. Task 8.
-- [ ] **R6** Call details. Does not exist. Task 9.
+  - _Still open by design: the page polls every 2 seconds (task 25) instead of Supabase Realtime (task 6, deferred)._
+- [x] **R5** Calls page. Does not exist. Task 8.
+  - _Fixed. Proof: `tests/calls-list.test.ts`._
+- [x] **R6** Call details. Does not exist. Task 9.
+  - _Fixed. Proof: `tests/call-id.test.ts` (id parsing, timeline never shows attempt text)._
 - [ ] **R7** Settings. Does not exist. Tasks 10, 11, 12.
 - [ ] **R8** Unread alerts. Does not exist. Task 13.
-- [ ] **R9** Simulate button. Empty `app/api/simulate`. Tasks 15, 16.
-- [ ] **R10** Simulator safety and labelling. Tasks 14, 16, 17.
-- [ ] **R11** Test mode and providers. Factory and lazy guard exist; no startup
+- [x] **R9** Simulate button. Empty `app/api/simulate`. Tasks 15, 16.
+  - _Fixed. Proof: `tests/simulate.test.ts`, `tests/simulate-routes.test.ts`._
+- [x] **R10** Simulator safety and labelling. Tasks 14, 16, 17.
+  - _Fixed: server-owned lines, SIMULATED labels, rate limits. Proof: `tests/simulate.test.ts`, `tests/simulate-routes.test.ts`, `tests/audit-25-simulator.test.ts`._
+- [x] **R11** Test mode and providers. Factory and lazy guard exist; no startup
   error, Ollama allowed in production, unsafe `.env.example`, no tests. Task 18.
-- [ ] **R12** Mock inbox. Read side exists (done above); needs writers and masking.
+  - _Fixed by tasks 18 and 29: startup guard, production rules, tests. Proof: `tests/providers.test.ts`, `tests/audit-34-startup-guard.test.ts`._
+- [x] **R12** Mock inbox. Read side exists (done above); needs writers and masking.
   Task 21.
-- [ ] **R13** `/dev/phone`. Typed and spoken caller, inbox panel, debug panel and
+  - _Fixed: MockTelephony writes rows, the inbox masks numbers. Proof: `tests/alerts-once.test.ts`, `tests/log-privacy.test.ts`._
+- [x] **R13** `/dev/phone`. Typed and spoken caller, inbox panel, debug panel and
   the production 404 exist (see "Done and wired"). Still open: the callback
   buttons are reversed against the prompt (task 20).
-- [ ] **R14** Dev tools gate. `VERCEL_ENV` only. Task 19.
+  - _Fixed: buttons now match the prompt (1 = not me, 2 = it's me, task 20). Proof: `tests/dev-phone-callback.test.ts`, `tests/dev-phone-voice.test.tsx`._
+- [x] **R14** Dev tools gate. `VERCEL_ENV` only. Task 19.
+  - _Fixed by task 19. Proof: `tests/dev-gate.test.ts`, `tests/demo-mode-dev-access.test.ts`._
 - [ ] **R15** Accessibility. Task 23.
 - [ ] **R16** Verification. No tests for any of this. Tasks 4, 6, 11, 13, 15, 18, 19, 22, 24.

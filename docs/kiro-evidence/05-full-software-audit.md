@@ -1,3 +1,5 @@
+> Snapshot from before agent hooks, MCP (Context7) and the README judge fields were added. Current state: README.md and KIRO_LOG.md.
+
 # 05 - Full software audit (Kiro report)
 
 **Date:** 2026-11-27

@@ -54,10 +54,12 @@ Then the two real-grandchild scenarios. **Real grandchild with the safe word**: 
 |---|-------|----------|
 | 1 | Badge and lines | As in A.1 to A.3 |
 | 2 | Risk meter | Ends **LOW**, no red-flag chips |
-| 3 | Mock Inbox | No new messages |
+| 3 | Mock Inbox | One "GHOSTLINE MESSAGE" text per family member passing on the clinic's message; no alert, no checklist |
 | 4 | `/calls` | The row is there with the SIMULATED badge and **no** Report link |
 
 ## Known gaps when this was written
+
+Both gaps below are fixed. Scam scenarios now reach HIGH and the checklist SMS is sent (`tests/simulate-e2e.test.ts`: "reaches HIGH", "sends the checklist SMS to each family member"). Kept for the record.
 
 - Scam scenarios currently end **LOW**, not HIGH: `engine()` verifies the call
   after a LOW first line (conversation-and-scoring). Items A.5, A.10, A.12 and A.13
@@ -68,5 +70,5 @@ Then the two real-grandchild scenarios. **Real grandchild with the safe word**: 
 ## Automated approximation
 
 `npx vitest run tests/simulate-e2e.test.ts` covers the server side of both
-scenarios (alerts, once per member, SIMULATED prefix, report, LOW with nothing sent).
+scenarios (alerts, once per member, SIMULATED prefix, report; the doctor call ends LOW with one message text and no alert).
 It does not cover pacing, badges, meter, timer or the Mock Inbox panel.

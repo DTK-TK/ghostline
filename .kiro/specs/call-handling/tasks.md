@@ -123,9 +123,10 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
   - `validateTwilioRequest` — test happy path with `getExpectedTwilioSignature`
   - _Deferred: The 403 path is covered by the route tests; the extra property tests can follow._
 
-- [ ] **10.** Write `tests/voice-incoming.test.ts`
+- [x] **10.** Write `tests/voice-incoming.test.ts`
   - Trusted contact path: expect `<Dial>` in response body
   - Unknown caller path: expect `<Gather>` in response body
   - Invalid signature: expect 403
   - Missing household: expect `<Record>` in fallback body
   - _Deferred: tests/voice-incoming.test.ts already exists and passes; extend it later._
+  - _Done: trusted contact dials, unknown caller gathers, missing and wrong signature give 403, missing household falls back to Say + Record. Proof: `tests/voice-incoming.test.ts`._

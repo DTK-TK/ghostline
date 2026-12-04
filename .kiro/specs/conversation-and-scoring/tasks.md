@@ -193,23 +193,27 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
 
 Reason: Not needed to show the demo (the demo household is seeded with SQL), so these wait until after the hackathon.
 
-- [ ] **7. Stop duplicating the latest utterance.** The route already stores
+- [x] **7. Stop duplicating the latest utterance.** The route already stores
   the caller turn before `engine()`. Build `history` and the rules input from
   stored events excluding the current one, or stop re-adding `speechResult`.
   - _Proof: `tests/conversation.test.ts`: the prompt passed to the Gemini mock
     contains the latest utterance once._
   - _Deferred: Prompt duplication costs a few tokens only; re-check against the fixtures after the demo._
+  - _Done later as task 18 (audit fix #16): the stored copy of the current line is dropped before history and rules, so the AI gets it once. Proof: `tests/audit-16-duplicate-line.test.ts`._
 
-- [ ] **13. Widen the rules to every `scam-rules.md` signal** (bare "bank",
+- [x] **13. Widen the rules to every `scam-rules.md` signal** (bare "bank",
   "wire", "courier", "install") and narrow the false-positive-prone ones
   (`emergency`, `hospital`, `in trouble`) without losing the listed signals.
   - _Proof: `tests/scoring-rules.test.ts`: one case per listed signal; the 15
     legitimate fixtures stay below 40._
   - _Deferred: Fixtures record any rule gap as knownGap; widening the rules waits for that list._
+  - _Done during the detection tuning loop: bare "bank" and "install" flag; "wire" and "courier" need money context (requirements R3); legitimate speech stays below 40. Proof: `tests/scoring-rules.test.ts`, `tests/detection-eval-fixtures.test.ts`._
 
 ---
 
 ## Requirement checklist (checked against the code)
+
+_Audit checklist from 2026-11-26 (codebase inventory, `docs/kiro-evidence/02-inventory.md`). Items fixed by the tasks above are ticked; anything still open is a known gap._
 
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
@@ -217,27 +221,39 @@ _A requirement whose tasks are all deferred is deferred with them. Task placemen
   (lines 43 to 45), called by `/api/voice/incoming`.
   - _Proof: `tests/voice-incoming.test.ts` asserts the opening text (passes in
     the current run)._
-- [ ] **R1** The Gemini prompt does not repeat it. See task 11.
-- [ ] **R2** Reply rules enforced in code. See task 10. The prompt contains
+- [x] **R1** The Gemini prompt does not repeat it. See task 11.
+  - _Fixed by task 11. Proof: `tests/scoring-ai.test.ts` ("screening mode does not contain the opening line")._
+- [x] **R2** Reply rules enforced in code. See task 10. The prompt contains
   the rules, but nothing checks the output.
-- [ ] **R3** Rules table. `scoreRules` exists with correct weights but is
+  - _Fixed by task 10: the reply guard checks every AI reply. Proof: `tests/reply-guard.test.ts`, `tests/conversation.test.ts`._
+- [x] **R3** Rules table. `scoreRules` exists with correct weights but is
   reached only from the dev route and `MockAI`, and it misses listed signals.
   See task 13.
-- [ ] **R3** `safe_word_fail`. See task 14.
-- [ ] **R4** AI layer. Code exists in `lib/providers/ai.ts` (model, JSON mode,
+  - _Fixed by tasks 1 and 13: `scoreRules` runs on every live turn and covers the listed signals. Proof: `tests/scoring-rules.test.ts`, `tests/fixtures-engine.test.ts`._
+- [x] **R3** `safe_word_fail`. See task 14.
+  - _Fixed by task 14. Proof: `tests/conversation.test.ts` ("writes safe_word_fail once")._
+- [x] **R4** AI layer. Code exists in `lib/providers/ai.ts` (model, JSON mode,
   6 s abort, zod) but is not reached from a live route until task 1. Untested.
   See tasks 3, 9, 12, 17.
-- [ ] **R5** `combineScores` is correct in code but is reached live only after
+  - _Fixed: reached from the live turn route and tested. Proof: `tests/scoring-ai.test.ts`, `tests/audit-39-gemini.test.ts`._
+- [x] **R5** `combineScores` is correct in code but is reached live only after
   task 1, and with hardcoded inputs until task 2. Untested. See tasks 2, 5, 17.
-- [ ] **R6** Fallback. Implemented in `engine()` for `AIUnavailableError`
+  - _Fixed: live, with inputs from `call_events`. Proof: `tests/scoring-combine.test.ts`, `tests/scoring-properties.test.ts`._
+- [x] **R6** Fallback. Implemented in `engine()` for `AIUnavailableError`
   only. Not live (task 1), missing-key case open (task 9).
-- [ ] **R7** `computeNextState` exists. Not live (task 1). MEDIUM behaviour
+  - _Fixed: rules-only fallback on Gemini errors and on a missing key. Proof: `tests/conversation.test.ts` ("missing GEMINI_API_KEY")._
+- [x] **R7** `computeNextState` exists. Not live (task 1). MEDIUM behaviour
   open (task 15).
-- [ ] **R8** Red-flag dedup and call updates exist in `engine()`, not live.
+  - _Fixed: live, and MEDIUM takes a message (task 15). Proof: `tests/conversation.test.ts`, `tests/fixtures-engine.test.ts`._
+- [x] **R8** Red-flag dedup and call updates exist in `engine()`, not live.
   System replies not stored (task 8).
-- [ ] **R9** History from `call_events` exists in `engine()`, not live.
+  - _Fixed: live, and Ghostline's replies are stored (task 8). Proof: `tests/conversation.test.ts`._
+- [x] **R9** History from `call_events` exists in `engine()`, not live.
   Duplicate utterance (task 7).
-- [ ] **R10** 6 s abort exists in the provider. Engine total is unmeasured.
+  - _Fixed: live, latest line sent once (task 18). Proof: `tests/audit-16-duplicate-line.test.ts`, `tests/conversation.test.ts`._
+- [x] **R10** 6 s abort exists in the provider. Engine total is unmeasured.
   - _Proof: manual: dev phone turn with a slow Gemini mock (7 s) returns the
     fallback reply in under 8 s._
-- [ ] **R11** Test requirements. See tasks 3, 4, 5, 16, 17.
+  - _Fixed: the turn answers in time when Gemini hangs, under the 8 s deadline. Proof: `tests/audit-05-deadlines.test.ts`._
+- [x] **R11** Test requirements. See tasks 3, 4, 5, 16, 17.
+  - _Fixed: mock, fixtures, property and engine tests exist and pass. Proof: `tests/fixtures.test.ts`, `tests/scoring-properties.test.ts`, `tests/conversation.test.ts`, `tests/scoring-combine.test.ts`._

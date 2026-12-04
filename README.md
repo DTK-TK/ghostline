@@ -95,13 +95,13 @@ The first three are agent prompts that tell Kiro to run the check and report fai
 
 - **Context7** (`npx -y @upstash/context7-mcp`, no key). It gives Kiro the current docs for the exact versions we pin, instead of what the model remembers. Kiro pulled the Next.js 16.4 docs (proxy, `after()`, route handlers), Twilio's TwiML reference (`<Gather>`, `<Say>`, `<Dial>`, `<Record>`) and supabase-js, and checked our voice webhooks, TwiML builders, proxy, deferred work and database client against them. It found one real bug: our "leave a message" `<Record>` had no `action`, and Twilio's default posts back to the same webhook, which asked for a message again, in a loop. That is fixed and tested. The full check is in [`docs/kiro-evidence/07-mcp-docs-check.md`](docs/kiro-evidence/07-mcp-docs-check.md).
 - **Supabase, read-only**, described below.
-**MCP: Supabase, read-only** ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)). The official Supabase MCP server is configured so Kiro can look at the live database while it works: `--read-only`, only the `database` tools, scoped to one project, every query shown for approval (`autoApprove` is empty). The access token comes from the `SUPABASE_ACCESS_TOKEN` environment variable and is never in the repo: the secret scanner recognises `sbp_` tokens and a test (`tests/mcp-config.test.ts`) fails if one is pasted in. The purpose is to check the live schema against `supabase/migrations/0001-0008` and the zod schemas in `lib/db.ts`. What actually happened, in [`docs/kiro-evidence/07-mcp-schema-check.md`](docs/kiro-evidence/07-mcp-schema-check.md):
+**MCP: Supabase, read-only** ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)). The official Supabase MCP server is configured so Kiro can look at the live database while it works: `--read-only`, only the `database` tools, scoped to one project, every query shown for approval (`autoApprove` is empty). The access token comes from the `SUPABASE_ACCESS_TOKEN` environment variable and is never in the repo: the secret scanner recognises `sbp_` tokens and a test (`tests/mcp-config.test.ts`) fails if one is pasted in. The purpose is to check the live schema against `supabase/migrations/` and the zod schemas in `lib/db.ts` (the check below covered 0001-0008; 0009 was added later). What actually happened, in [`docs/kiro-evidence/07-mcp-schema-check.md`](docs/kiro-evidence/07-mcp-schema-check.md):
 - Setting it up found that `npx @supabase/mcp-server-supabase` does not start on its own (a peer dependency is not installed), so the config names it explicitly and pins the version.
 - No token was available in that session, and Kiro loads MCP servers at session start, so **the comparison was not run through MCP**. It was run over the database's own REST schema description (read-only): all 8 tables and 51 columns match the migrations and the zod schemas, nullability matches, every live row parses, and the anon key is refused on every table. That route cannot see indexes, unique and CHECK constraints, RLS flags or the realtime publication, so the document lists them, with the SQL and the prompt to run through MCP once a token is set. The most important one is the unique index that makes alerts send at most once.
 
 **Eval-driven iteration loop.** We measured before changing anything: 70 fixtures, rules-only and Gemini, with a hidden holdout. The first run found rules-only caught 38% of scams at HIGH and Gemini blocked a real grandchild on turn 1. We added rules and a scoring rubric, re-measured, and kept the holdout unseen while tuning. A later news-based round and a repeat-run check on one flaky false alarm are written up, including where the evidence is weak.
 
-**Audits.** Kiro sessions produced six saved reports, and a seventh document records the schema check: a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
+**Audits.** Kiro sessions produced six saved reports, and two more documents record the MCP checks (the Supabase schema check and the Context7 docs check): a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
 
 ## Tech stack
 - Next.js 16.4.6 (App Router), React 19, TypeScript, on Vercel. API routes are the backend.
@@ -167,19 +167,19 @@ npm test               # vitest
 npx tsc --noEmit       # type check
 npm run build          # production build
 ```
-Last run (2026-12-02): 86 test files, 1,525 tests passing plus 2 expected failures (documented known gaps, run with `it.fails`) and 1 skipped. Type check: 0 errors. `npm run build` succeeds.
+Last run (2026-12-04): 98 test files, 1,697 tests passing plus 2 expected failures (documented known gaps, run with `it.fails`) and 1 skipped. Type check: 0 errors. `npm run build` succeeds.
 
 ### Reset the demo data
 
 ```bash
 npm run reset-demo
 ```
-Deletes the demo household's calls, turns (call events), fraud reports, alert rows and Mock Inbox messages, and every `dev_phone_turns` row (that table has no household column). It keeps the household, family members and contacts. It reads `.env.local`, shows which Supabase project it will empty and the counts, and only continues if you type `reset <project ref>`. Run it before a judging session.
+Deletes the demo household's calls, turns (call events), fraud reports, alert rows and family-phone messages (`mock_messages`), and every `dev_phone_turns` row (that table has no household column). It keeps the household, family members and contacts. It reads `.env.local`, shows which Supabase project it will empty and the counts, and only continues if you type `reset <project ref>`. Run it before a judging session.
 
 ## Demo mode
 
 `DEMO_MODE=true` makes a production deployment a safe public demo:
-- Telephony is simulated (`MockTelephony`): no real calls or SMS. Alert SMS and callback rows go to `mock_messages` and show in the Mock Inbox.
+- Telephony is simulated (`MockTelephony`): no real calls or SMS. Alert and message SMS, callback calls and put-through calls go to `mock_messages` and show on the family phone on the Try a call page.
 - `/dev/phone` and `/api/dev/phone/*` are enabled, but only for visitors holding the dashboard passcode cookie (this check applies in every mode). The senior's number is masked.
 - The header shows a **DEMO** tag and a **Try a call** link.
 - `POST /api/dev/phone/turn` allows 30 turns per session per 10 minutes (HTTP 429 after), to protect the Gemini free quota. The simulator allows one run per 30 seconds and 50 a day.
@@ -192,7 +192,7 @@ Abandoned calls close themselves: a call with no activity for 10 minutes becomes
 ## Project documents
 
 - [`KIRO_LOG.md`](KIRO_LOG.md): how we used Kiro, with commits, decisions and the bugs it found.
-- [`docs/kiro-evidence/`](docs/kiro-evidence/README.md): the saved Kiro reports, the detection eval and the MCP schema check.
+- [`docs/kiro-evidence/`](docs/kiro-evidence/README.md): the saved Kiro reports, the detection eval and the two MCP checks (schema and docs).
 - [`.kiro/specs/`](.kiro/specs), [`.kiro/steering/`](.kiro/steering), [`.kiro/hooks/`](.kiro/hooks).
 - [`DEV-PHONE.md`](DEV-PHONE.md): the browser phone.
 

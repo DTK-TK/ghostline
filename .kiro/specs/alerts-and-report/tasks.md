@@ -188,9 +188,10 @@ Reason: Everything the Dec 4, 2026 demo needs: a real call through the real engi
 
 Reason: Not needed to show the demo (the demo household is seeded with SQL), so these wait until after the hackathon.
 
-- [ ] **8b. Claim statuses and retry.** The rest of original task 8: `sending`/`sent`/`failed` status on the claim row, compare-and-set retry of failed claims, `Promise.allSettled` over recipients.
+- [x] **8b. Claim statuses and retry.** The rest of original task 8: `sending`/`sent`/`failed` status on the claim row, compare-and-set retry of failed claims, `Promise.allSettled` over recipients.
   - _Proof: a failing `sendSms` leaves a `failed` claim that a later call retries once._
   - _Deferred: The claim statuses and retry are not needed; the unique index already prevents a second send._
+  - _Done later as task 20 (audit fix #14): claim rows go `sending` then `sent`/`failed`, a failed claim is retried once by compare-and-set, and each recipient is sent in its own try/catch (same isolation as `Promise.allSettled`). Proof: `tests/audit-14-alert-status.test.ts`, `tests/claim-alert-event.test.ts`, `tests/alerts-once.test.ts`._
 
 - [ ] **11. One scam-type heuristic.** `lib/scam-type.ts` with whole-word
   matching; delete the dead copy in `alerts.ts` and the old one in
@@ -208,29 +209,44 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 ## Requirement checklist (checked against the code)
 
+_Audit checklist from 2026-11-26 (codebase inventory, `docs/kiro-evidence/02-inventory.md`). Items fixed by the tasks above are ticked; anything still open is a known gap._
+
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [ ] **R1** Triggers. Nothing calls `sendAlerts`. Task 5.
-- [ ] **R2** Recipients. `getAlertRecipients` exists in `lib/db.ts` and
+- [x] **R1** Triggers. Nothing calls `sendAlerts`. Task 5.
+  - _Fixed: `alertCall()` is the one entry point, called from the engine, `finalizeCall()` and the callback result. Proof: `tests/alert-call.test.ts`, `tests/simulate-e2e.test.ts`._
+- [x] **R2** Recipients. `getAlertRecipients` exists in `lib/db.ts` and
   `sendAlerts` uses it and returns on an empty list, but it is not wired and
   untested. Tasks 4, 5.
-- [ ] **R3** Risk SMS. Builder exists, but truncation cuts the link and caller
+  - _Fixed: every `gets_alerts` member gets each SMS; an empty list sends nothing. Proof: `tests/alerts-once.test.ts`, `tests/simulate-e2e.test.ts`._
+- [x] **R3** Risk SMS. Builder exists, but truncation cuts the link and caller
   text is not cleaned. Task 9.
-- [ ] **R4** Checklist SMS. Current text is a reminder, not steps. Task 10.
-- [ ] **R5** At most once. Read-then-send, racy. Tasks 4, 8.
-- [ ] **R6** Alert events. No `alert_type` in the schema. Tasks 2, 8.
-- [ ] **R7** Failure isolation. One failure aborts the loop. Tasks 5, 8.
-- [ ] **R8** Evidence. No amount or payment columns, no quotes. Tasks 6, 7.
-- [ ] **R9** Fraud report. Builder exists, never called, dynamic imports,
+  - _Fixed: caller text cleaned to ASCII with no links, at most 320 characters, link appended last and never cut. Proof: `tests/alerts.test.ts` (`npm run check:sms`)._
+- [x] **R4** Checklist SMS. Current text is a reminder, not steps. Task 10.
+  - _Fixed: numbered steps chosen by payment method, SIMULATED: prefix on simulated calls. Proof: `tests/alerts.test.ts`, `tests/audit-12-checklist-simulated.test.ts`._
+- [x] **R5** At most once. Read-then-send, racy. Tasks 4, 8.
+  - _Fixed: claim first (unique index `call_events_alert_once`), send only if the claim won. Proof: `tests/alerts-once.test.ts`, `tests/claim-alert-event.test.ts`._
+- [x] **R6** Alert events. No `alert_type` in the schema. Tasks 2, 8.
+  - _Fixed: `alert_sent` payload has `alert_type`, `recipient_id`, `status`, `attempts`. Proof: `tests/alert-event-schema.test.ts`._
+- [x] **R7** Failure isolation. One failure aborts the loop. Tasks 5, 8.
+  - _Fixed: one recipient or one SMS failing does not stop the others. Proof: `tests/alerts-once.test.ts`, `tests/audit-14-alert-status.test.ts`._
+- [x] **R8** Evidence. No amount or payment columns, no quotes. Tasks 6, 7.
+  - _Fixed: `requested_amount` and `payment_method` on `calls` (latest non-empty value kept), `quote` on every `red_flag`. Proof: `tests/conversation.test.ts` ("requested_amount and payment_method", red-flag quotes)._
+- [x] **R9** Fraud report. Builder exists, never called, dynamic imports,
   amount and payment always `null`. Tasks 3, 5, 6, 7, 11, 12.
-- [ ] **R10** CAFC text. `buildCafcText` exists and is used by the page, but the
+  - _Fixed: built at denial and rebuilt at call end from the final events, with amount, payment and scam type. Proof: `tests/report.test.ts`, `tests/audit-15-report-rebuild.test.ts`, `tests/scam-type.test.ts`._
+- [x] **R10** CAFC text. `buildCafcText` exists and is used by the page, but the
   page does not compile and the text lacks quotes and time zone. Tasks 1, 7, 14.
+  - _Fixed: `buildCafcText()` returns every field in order, ending with the CAFC URL, and the page compiles. Proof: `tests/report.test.ts`._
 - [ ] **R11** Report page. Does not build; breaks the UI rules. Tasks 1, 13, 14, 16.
+  - _Still open: the page and CAFC text show UTC only; the viewer's local time (task 14) is not done._
 - [x] **R12** Never submit automatically. No code in `lib/report.ts`,
   `lib/alerts.ts` or any route sends report data to an external service (no
   `fetch` or HTTP client in those files; the only outbound path is the
   telephony provider's SMS to family members).
   - _Proof: `Select-String lib\report.ts, lib\alerts.ts -Pattern 'fetch\(|axios|http\.request'`
     finds nothing; the page footer states nothing is submitted._
-- [ ] **R13** Privacy. `MockTelephony` logs full numbers and bodies. Task 15.
-- [ ] **R14** Verification. No alert or report tests exist. Tasks 2, 3, 4, 8, 9 to 12.
+- [x] **R13** Privacy. `MockTelephony` logs full numbers and bodies. Task 15.
+  - _Fixed: telephony logs masked numbers and body lengths only. Proof: `tests/log-privacy.test.ts`._
+- [x] **R14** Verification. No alert or report tests exist. Tasks 2, 3, 4, 8, 9 to 12.
+  - _Fixed: alert and report tests exist and pass. Proof: `tests/alerts.test.ts`, `tests/alerts-once.test.ts`, `tests/alert-call.test.ts`, `tests/report.test.ts`, `tests/report-view.test.ts`._

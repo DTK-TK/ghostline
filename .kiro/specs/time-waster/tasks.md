@@ -2,6 +2,8 @@
 
 Status was checked by reading the code and imports, not from earlier notes.
 
+> Historical note: the paragraphs below describe the first status check (2026-11-26). Since then `tests/time-waster.test.ts` was written and the persona runs from the live turn route; the ticked tasks and their proofs are current.
+
 Rule for `[x]`: the code fully does it AND an `app/api/voice/*` route reaches
 it. `app/api/dev/phone/*` does not count. The previous version of this file
 checked `computeNextState` and cited proofs in `tests/time-waster.test.ts` and
@@ -172,27 +174,42 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 ## Requirement checklist (checked against the code)
 
+_Audit checklist from 2026-11-26 (codebase inventory, `docs/kiro-evidence/02-inventory.md`). Items fixed by the tasks above are ticked; anything still open is a known gap._
+
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [ ] **R1** Activation. `computeNextState` exists but is not live. Tasks 7, 12.
-- [ ] **R2** Disabled means BLOCK. Same code path, not live, no outcome set. Tasks 4, 7, 8.
-- [ ] **R3** Persona. Prompt block exists, `inTimeWaster` never true. Tasks 6, 7.
-- [ ] **R4** Reply limits. No guard, no persona fallback. Tasks 5, 7.
-- [ ] **R5** Reveals nothing real. Prompt includes the family name. Task 6.
-- [ ] **R6** Entry turn. Not implemented. Tasks 1, 7.
-- [ ] **R7** Time limit. No timer, no env var. Tasks 2, 5, 7, 11.
-- [ ] **R8** Events. Only `from` and `to`, no exit event. Tasks 3, 8, 9, 10.
-- [ ] **R9** Dashboard duration. No helper, no page. Tasks 5, 14.
-- [ ] **R10** Scoring continues. Not live. Task 7.
+- [x] **R1** Activation. `computeNextState` exists but is not live. Tasks 7, 12.
+  - _Fixed: HIGH enters the persona from the live turn route. Proof: `tests/time-waster-engine.test.ts`, `tests/time-waster.test.ts`._
+- [x] **R2** Disabled means BLOCK. Same code path, not live, no outcome set. Tasks 4, 7, 8.
+  - _Fixed. Proof: `tests/time-waster.test.ts` ("time waster disabled": scam_blocked)._
+- [x] **R3** Persona. Prompt block exists, `inTimeWaster` never true. Tasks 6, 7.
+  - _Fixed: `inTimeWaster` passed and the persona prompt used. Proof: `tests/scoring-ai.test.ts`, `tests/time-waster-engine.test.ts`._
+- [x] **R4** Reply limits. No guard, no persona fallback. Tasks 5, 7.
+  - _Fixed: 20-word guard and scripted fallback. Proof: `tests/time-waster-engine.test.ts`, `tests/reply-guard.test.ts`._
+- [x] **R5** Reveals nothing real. Prompt includes the family name. Task 6.
+  - _Fixed: the persona prompt has no family name. Proof: `tests/scoring-ai.test.ts` ("time-waster persona prompt")._
+- [x] **R6** Entry turn. Not implemented. Tasks 1, 7.
+  - _Fixed. Proof: `tests/time-waster.test.ts`._
+- [x] **R7** Time limit. No timer, no env var. Tasks 2, 5, 7, 11.
+  - _Fixed: `TIME_WASTER_SECONDS`, clamped to 180. Proof: `tests/time-waster-properties.test.ts`, `tests/time-waster-lib.test.ts`._
+- [x] **R8** Events. Only `from` and `to`, no exit event. Tasks 3, 8, 9, 10.
+  - _Fixed: entry and exit events with times. Proof: `tests/voice-status.test.ts`, `tests/time-waster-lib.test.ts`._
+- [x] **R9** Dashboard duration. No helper, no page. Tasks 5, 14.
+  - _Fixed. Proof: `tests/time-waster-lib.test.ts`._
+- [x] **R10** Scoring continues. Not live. Task 7.
+  - _Fixed. Proof: `tests/time-waster-engine.test.ts`._
 - [x] **R11** (part) `timeWasteTwiml()` exists in `lib/twiml.ts`, and
   `buildTwiml()` in `app/api/voice/turn/route.ts` returns it for `time_wasted`.
   - _Proof: `tests/voice-turn.test.ts` "time_wasted: keeps gathering with the
     grandmother line" passes (`Gather`, `Say`, `Redirect`)._
-- [ ] **R11** (part) Goodbye then `<Hangup/>`. No builder. Task 8.
+- [x] **R11** (part) Goodbye then `<Hangup/>`. No builder. Task 8.
+  - _Fixed: `goodbyeTwiml()`. Proof: `tests/voice-turn.test.ts` ("hangup: true gives Say then Hangup with the goodbye line")._
 - [x] **R8** (part) The turn route appends a `state_change` event whenever
   `nextState` differs from the stored state.
   - _Proof: `tests/voice-turn.test.ts` "appends a state_change event only when
     the state changes" passes. The payload has no timestamps (task 10)._
 - [ ] **R12** Household toggle. No page, no `updateHousehold`. Task 15.
-- [ ] **R13** Configuration. Tasks 7, 11.
-- [ ] **R14** Verification. Test tasks 1 to 4.
+- [x] **R13** Configuration. Tasks 7, 11.
+  - _Fixed by tasks 7 and 11. Proof: `tests/time-waster-properties.test.ts`; `TIME_WASTER_SECONDS` in `.env.example`._
+- [x] **R14** Verification. Test tasks 1 to 4.
+  - _Fixed. Proof: `tests/time-waster.test.ts`, `tests/time-waster-properties.test.ts`, `tests/time-waster-lib.test.ts`._

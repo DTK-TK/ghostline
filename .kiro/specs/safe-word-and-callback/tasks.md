@@ -234,19 +234,34 @@ Reason: Not needed to show the demo (the demo household is seeded with SQL), so 
 
 ## Requirement checklist (checked against the code)
 
+_Audit checklist from 2026-11-26 (codebase inventory, `docs/kiro-evidence/02-inventory.md`). Items fixed by the tasks above are ticked; anything still open is a known gap._
+
 _A requirement whose tasks are all deferred is deferred with them. Task placement is in the two sections above._
 
-- [ ] **R1** Challenge and prompt. No code. See tasks 7, 9.
-- [ ] **R2** Normalisation. No code. See task 6.
-- [ ] **R3** Comparison. No `lib/safe-word.ts`; nothing imports `bcryptjs`. Tasks 4b, 6.
-- [ ] **R4** Success. No code. Tasks 5, 7.
-- [ ] **R5** Failure. No code; `safe_word_fail` points not implemented. Task 7.
-- [ ] **R6** Never exposed. Raw speech is stored and sent to Gemini today. Tasks 7, 8.
-- [ ] **R7** Callback initiation. Provider method exists, never called. Tasks 10, 11.
-- [ ] **R8** Results. Only a dev route, with reversed digits. Tasks 1, 5, 12.
-- [ ] **R9** Hold loop. No route. Task 1.
-- [ ] **R10** Webhook rules. The new routes do not exist. Tasks 1, 2, 11.
-- [ ] **R11** Score interaction. Hardcoded `false`; floor cancels credits. Tasks 5, 7.
-- [ ] **R12** Privacy. `MockTelephony` logs full numbers. Task 13.
-- [ ] **R13** Verification. No tests for any of this. Tasks 2, 3, 4b.
+- [x] **R1** Challenge and prompt. No code. See tasks 7, 9.
+  - _Fixed by tasks 7 and 9. Proof: `tests/safe-word.test.ts`, `tests/conversation.test.ts`._
+- [x] **R2** Normalisation. No code. See task 6.
+  - _Fixed by task 6. Proof: `tests/safe-word.test.ts`._
+- [x] **R3** Comparison. No `lib/safe-word.ts`; nothing imports `bcryptjs`. Tasks 4b, 6.
+  - _Fixed: `lib/safe-word.ts` compares with bcryptjs. Proof: `tests/safe-word.test.ts`._
+- [x] **R4** Success. No code. Tasks 5, 7.
+  - _Fixed. Proof: `tests/safe-word-engine.test.ts`, `tests/scoring-combine.test.ts`._
+- [x] **R5** Failure. No code; `safe_word_fail` points not implemented. Task 7.
+  - _Fixed: +50 per failed attempt, fixed retry line. Proof: `tests/safe-word-engine.test.ts`, `tests/safe-word.test.ts`._
+- [x] **R6** Never exposed. Raw speech is stored and sent to Gemini today. Tasks 7, 8.
+  - _Fixed: attempts stored as "[redacted]" and never sent to the AI. Proof: `tests/audit-23-redact-safe-word.test.ts`, `tests/safe-word-engine.test.ts`._
+- [x] **R7** Callback initiation. Provider method exists, never called. Tasks 10, 11.
+  - _Fixed, and the callback phones the claimed family member. Proof: `tests/callback.test.ts`, `tests/voice-callback.test.ts`, `tests/callback-target.test.ts`._
+- [x] **R8** Results. Only a dev route, with reversed digits. Tasks 1, 5, 12.
+  - _Fixed: 1 = denied, 2 = confirmed, first result wins. Proof: `tests/voice-callback-result.test.ts`, `tests/callback.test.ts`._
+- [x] **R9** Hold loop. No route. Task 1.
+  - _Fixed. Proof: `tests/voice-hold-check.test.ts`._
+- [x] **R10** Webhook rules. The new routes do not exist. Tasks 1, 2, 11.
+  - _Fixed: every route validates the signature and answers safe TwiML. Proof: `tests/voice-callback-result.test.ts`, `tests/voice-hold-check.test.ts`, `tests/voice-callback.test.ts`._
+- [x] **R11** Score interaction. Hardcoded `false`; floor cancels credits. Tasks 5, 7.
+  - _Fixed: inputs from `call_events`, credits applied after the floor. Proof: `tests/scoring-combine.test.ts`, `tests/callback.test.ts`._
+- [x] **R12** Privacy. `MockTelephony` logs full numbers. Task 13.
+  - _Fixed: masked numbers only in logs and stored events. Proof: `tests/log-privacy.test.ts`, `tests/callback.test.ts`._
+- [x] **R13** Verification. No tests for any of this. Tasks 2, 3, 4b.
+  - _Fixed. Proof: `tests/safe-word.test.ts`, `tests/callback.test.ts`, `tests/voice-callback-result.test.ts`._
 - [x] **R14** A confirmed callback connects. Task 22.
