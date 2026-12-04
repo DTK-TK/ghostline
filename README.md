@@ -21,6 +21,12 @@ Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/g
 
 **Demo mode vs the real thing.** The judging site runs with `DEMO_MODE=true`: the header shows a DEMO tag, and alert SMS go to the family phone on the Try a call page instead of real phones. The production build runs on real Twilio phone lines: the voice webhooks are in [`app/api/voice/`](app/api/voice) (incoming, turn, callback, callback-result, hold-check, dial-complete, status), each validating `X-Twilio-Signature`. Both modes run the same conversation engine, scoring and alert code.
 
+## Team
+
+Ghostline was built for Kiroween 2026 by **Vishakha Panicker**, **Diana Sun** and **Ella Yan**, first-year students at the University of Waterloo.
+
+We developed the project together in a shared Kiro workspace, so all commits were pushed from a single GitHub account. The commit history doesn't reflect who wrote what: all three of us contributed to the specs, the code and the testing.
+
 ## How it works
 
 Every call reaches Ghostline first.
