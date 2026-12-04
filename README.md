@@ -59,7 +59,7 @@ Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/g
 
 ## Team
 
-Ghostline was built for Kiroween 2026 by **Vishakha Panicker**, **Diana Sun** and **Ella Yan**, first-year students at the University of Waterloo.
+Ghostline was built for Kiroween 2026 by **Diana Sun**, **Vishakha Panicker**, and **Ella Yan**, first-year students at the University of Waterloo.
 
 We developed the project together in a shared Kiro workspace, so all commits were pushed from a single GitHub account. The commit history doesn't reflect who wrote what: all three of us contributed to the specs, the code and the testing.
 
