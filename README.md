@@ -2,6 +2,8 @@
 
 > You've reached the Sun residence. This call is screened by Ghostline. Please say your name and why you're calling.
 
+<p align="center"><img src="docs/assets/scam-call.gif" alt="A grandparent scam call: the family member presses 1 (not me), risk jumps to HIGH 100 and the family gets an alert" width="100%"></p>
+
 ![Kiroween 2026](https://img.shields.io/badge/Kiroween_2026-262626?style=flat) ![Resurrection](https://img.shields.io/badge/Resurrection-262626?style=flat) [![MIT](https://img.shields.io/badge/MIT-262626?style=flat)](LICENSE)
 
 # Ghostline
@@ -27,6 +29,31 @@ Live site: https://ghostline-fmcr.vercel.app | Repo: https://github.com/DTK-TK/g
 5. **Play the scammer yourself.** Press **Try a call** in the top bar. Pick the household, press **Call**, and say or type what a scammer would say. Type in the box (Enter sends), or press **Talk** in Chrome or Edge to speak. Claim to be a grandchild and Ghostline asks for the family word: the demo safe word is `pumpkin`. A callback card lets you answer as the family member (Press 1 = not me, Press 2 = it is me).
 
 **Demo mode vs the real thing.** The judging site runs with `DEMO_MODE=true`: the header shows a DEMO tag, and alert SMS go to the family phone on the Try a call page instead of real phones. The production build runs on real Twilio phone lines: the voice webhooks are in [`app/api/voice/`](app/api/voice) (incoming, turn, callback, callback-result, hold-check, dial-complete, status), each validating `X-Twilio-Signature`. Both modes run the same conversation engine, scoring and alert code.
+
+## See it in action
+
+<table width="100%">
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/grandma-stalls.png" alt="Try a call during a grandparent scam: the caller asks for bail money in gift cards while Ghostline answers as a slow, chatty grandmother. On the family phone, Alex pressed 1 (not me), a high-risk alert arrived, and a numbered list of steps to protect the money." width="100%">
+<br><sub>Grandma stalls the scammer while the family gets steps to protect the money.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/fraud-report.png" alt="The fraud report for a HIGH call: red flags such as emergency_story, callback_denied, payment_method and secrecy, each with the caller's exact words, followed by the full transcript." width="100%">
+<br><sub>Every HIGH call gets a fraud report: red flags, exact quotes, full transcript.</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/assets/real-grandson.png" alt="Try a call from the real grandchild: Hi Grandma, it's Alex. On the family phone, Alex pressed 2 (it's me), Ghostline says Alex confirmed and puts the call through, and a green card reads Call put through to Grandma. Risk stays LOW 0." width="100%">
+<br><sub>The real grandson confirms with Press 2 and is put straight through.</sub>
+</td>
+<td width="50%" valign="top">
+<img src="docs/assets/clinic-low-risk.png" alt="The Live page during a simulated call from Maple Clinic confirming an appointment: Low risk, score 5 of 100, no warning signs, and Ghostline takes a message." width="100%">
+<br><sub>A real clinic call scores LOW. Ghostline just takes a message.</sub>
+</td>
+</tr>
+</table>
 
 ## Team
 
