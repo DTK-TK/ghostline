@@ -104,7 +104,6 @@ The first three are agent prompts that tell Kiro to run the check and report fai
 **Audits.** Kiro sessions produced six saved reports, and a seventh document records the schema check: a spec review, a codebase inventory, an MVP re-plan, a completion audit (which caught a production build that failed with 19 errors while every test passed), a 12-section full software audit (which found the senior's number was used both to look up the household and to dial), and the detection eval. After the judging site went live we fixed what a judge found: the doctor scenario, stale in-progress calls, a bogus claimed identity, the report's safe word and speaker labels, repeating persona lines, and the scam label. Every fix has a test.
 
 ## Tech stack
-
 - Next.js 16.4.6 (App Router), React 19, TypeScript, on Vercel. API routes are the backend.
 - Twilio Programmable Voice (TwiML `<Gather input="speech">`, `<Say>`, `<Dial>`) and REST for outbound calls and SMS. Every `<Say>` uses one shared female voice (`Polly.Joanna-Neural`).
 - Google Gemini through `@google/genai`: `gemini-3.5-flash-lite` with one retry on `gemini-3.5-flash`, JSON output validated with zod.
@@ -114,7 +113,6 @@ The first three are agent prompts that tell Kiro to run the check and report fai
 - All external services go through `lib/providers`, which has mocks for telephony and AI. Production refuses to start with a mock AI provider.
 
 ## Run locally
-
 Requirements: Node.js 20 or newer, npm, a Supabase project (free tier is fine). Twilio and Gemini are optional for a local trial.
 
 1. Install:
