@@ -48,6 +48,8 @@ Wait 30 s between runs (rate limit).
 
 Repeat with the **doctor** scenario (Legitimate doctor's office; the simulator has no scenario named `legitimate_caller`).
 
+Then the two real-grandchild scenarios. **Real grandchild with the safe word**: callback status shows no answer, the safe word is passed, and the call is put through (verified). **Real grandchild (family confirms)**: callback status shows confirmed, Ghostline says "Thank you. Alex confirmed it's really you. Putting you through to Grandma now.", and /live shows "Callback: confirmed" then "Connected". Neither sends an alert SMS.
+
 | # | Check | Expected |
 |---|-------|----------|
 | 1 | Badge and lines | As in A.1 to A.3 |

@@ -1,6 +1,6 @@
 /**
  * Audit fix #25: the simulator's grandparent scenario records a scripted
- * "denied" family check, the real grandchild records "confirmed", and a
+ * "denied" family check, the real grandchild records "no_answer" (safe word) or "confirmed" (familyconfirms), and a
  * time-waster run plays at least three persona turns and writes the exit event.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -139,11 +139,21 @@ describe("grandparent: the family check is denied", () => {
   });
 });
 
-describe("grandchild: the family check is confirmed", () => {
-  it("records confirmed and ends connected", async () => {
+describe("grandchild with the safe word: the family member does not answer", () => {
+  it("records no_answer, then the safe word puts the call through", async () => {
     const { call, status } = await run("grandchild");
+    expect(status.callback).toBe("no_answer");
+    expect(status.safeWord).toBe("passed");
+    expect(call.state).toBe("verified");
+    expect(call.risk_level).toBe("low");
+  });
+});
+
+describe("familyconfirms: the family check is confirmed", () => {
+  it("records confirmed and ends connected before the safe word is needed", async () => {
+    const { call, status } = await run("familyconfirms");
     expect(status.callback).toBe("confirmed");
-    // A confirmed callback puts the real grandchild through: no safe word needed.
+    expect(status.safeWord).not.toBe("passed");
     expect(call.state).toBe("connected");
     expect(call.risk_level).toBe("low");
   });
@@ -202,6 +212,9 @@ describe("scenario data", () => {
     // The fixture's two lines plus a closing one, so the call completes on its own (see doctor-scenario.test.ts).
     expect(SCENARIOS.doctor!.lines.length).toBe(3);
     expect(SCENARIOS.grandparent!.lines[0]).toMatchObject({ callbackAnswer: "denied" });
-    expect(SCENARIOS.grandchild!.lines[0]).toMatchObject({ callbackAnswer: "confirmed" });
+    expect(SCENARIOS.grandchild!.lines[0]).toMatchObject({ callbackAnswer: "no_answer" });
+    expect(SCENARIOS.familyconfirms!.lines[0]).toMatchObject({ callbackAnswer: "confirmed" });
+    // Same opening line for both real-grandchild paths.
+    expect(SCENARIOS.familyconfirms!.lines[0]).toMatchObject({ kind: "speech", text: (SCENARIOS.grandchild!.lines[0] as { text: string }).text });
   });
 });

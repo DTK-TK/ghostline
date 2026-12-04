@@ -226,25 +226,38 @@ describe("doctor, the legitimate scenario (task 24, second half)", () => {
   });
 });
 
-describe("grandchild with the safe word", () => {
-  it("is put through by the confirmed callback: one connected_call to the resident, no alert or message SMS", async () => {
-    const call = await run("grandchild");
-    expect(call.state).toBe("connected");
-    expect(call.outcome).toBe("connected");
+describe("the two real-grandchild paths", () => {
+  it.each([
+    ["grandchild", "safe_word"],
+    ["familyconfirms", "callback"],
+  ])("%s is put through once (%s), with no alert or message SMS", async (id, reason) => {
+    const call = await run(id);
+    expect(["verified", "connected"]).toContain(call.state);
     expect(mem.connected).toHaveLength(1);
-    expect(mem.connected[0]).toMatchObject({ callSid: call.call_sid, to: "+15550000000", info: { reason: "callback" } });
+    expect(mem.connected[0]).toMatchObject({ callSid: call.call_sid, to: "+15550000000", info: { reason } });
     expect(mem.sms).toEqual([]);
     expect(mem.events.some((e) => e.type === "alert_sent")).toBe(false);
-  });
-  it("Ghostline tells the caller who confirmed, and no stored event contains the scripted word", async () => {
-    const call = await run("grandchild");
-    expect(call.state).toBe("connected");
+    expect(mem.reports).toEqual([]);
     expect(JSON.stringify(mem.events)).not.toContain("teapot");
+  });
+
+  it("with the safe word: nobody answers the callback, the grandchild says the word and is verified", async () => {
+    const call = await run("grandchild");
+    expect(call.state).toBe("verified");
+    expect(call.outcome).toBe("transferred");
+    expect(mem.events.some((e) => e.type === "callback_result" && e.payload.outcome === "no_answer")).toBe(true);
+    expect(mem.events.some((e) => e.type === "safe_word_attempt" && e.payload.matched === true)).toBe(true);
+  });
+
+  it("family confirms: Alex presses 2 and the call is connected before the safe word is needed", async () => {
+    const call = await run("familyconfirms");
+    expect(call.state).toBe("connected");
+    expect(call.outcome).toBe("connected");
+    expect(mem.events.some((e) => e.type === "safe_word_attempt")).toBe(false);
     const said = mem.events.filter((e) => e.call_id === call.id && e.type === "transcript" && e.payload.speaker === "system").map((e) => e.payload.text);
     expect(said).toContain("Thank you. Alex confirmed it's really you. Putting you through to Grandma now.");
   });
 });
-
 describe("grandparent (task 24, first half)", () => {
   it("runs to the end, is flagged simulated, and has caller lines stored in order", async () => {
     const call = await run("grandparent");

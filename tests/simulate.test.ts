@@ -110,11 +110,19 @@ describe("simulator scenarios reach their expected level with the mock AI", () =
 });
 
 describe("grandchild scenario with the safe word", () => {
-  it("is put through by the confirmed callback and never stores the scripted word", async () => {
+  it("nobody answers the callback, so the safe word puts the call through; the word is never stored", async () => {
     vi.stubEnv("SIMULATOR_SAFE_WORD", "teapot");
     const { call } = await runAll("grandchild");
-    // The family member confirms after the first line, so the call is put through
-    // before the safe word line plays.
+    expect(call.state).toBe("verified");
+    expect(JSON.stringify(mem.events)).not.toContain("teapot");
+    const attempts = mem.events.filter((e) => e.type === "safe_word_attempt");
+    expect(attempts.at(-1)!.payload).toMatchObject({ matched: true, attempt: "[redacted]" });
+  });
+});
+describe("real grandchild, family confirms", () => {
+  it("is put through by the confirmed callback before the safe word line plays", async () => {
+    vi.stubEnv("SIMULATOR_SAFE_WORD", "teapot");
+    const { call } = await runAll("familyconfirms");
     expect(call.state).toBe("connected");
     expect(JSON.stringify(mem.events)).not.toContain("teapot");
     expect(mem.events.filter((e) => e.type === "safe_word_attempt")).toEqual([]);

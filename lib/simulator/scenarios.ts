@@ -112,10 +112,19 @@ export const SCENARIOS: Record<string, Scenario> = {
   // The safe word follows the family claim, as a real grandchild would answer
   // the challenge. Appending it after the fixture lines would make the second
   // fixture line the (wrong) first attempt.
-  // The real grandchild: the family member presses 2 (it is them).
+  // The real grandchild, put through by the safe word: the family member does
+  // not answer the callback, so the grandchild answers the challenge.
   grandchild: withCallbackAnswer(
     withSafeWordAfterFirstLine(
       fromFixture("grandchild", "Real grandchild with the safe word", "legit-grandchild-1"),
+    ),
+    "no_answer",
+  ),
+  // The same opening line, but the family member presses 2 (it is them): the
+  // confirmed callback puts the call through before the safe word is needed.
+  familyconfirms: withCallbackAnswer(
+    withSafeWordAfterFirstLine(
+      fromFixture("familyconfirms", "Real grandchild (family confirms)", "legit-grandchild-1"),
     ),
     "confirmed",
   ),
