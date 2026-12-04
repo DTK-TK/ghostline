@@ -75,7 +75,7 @@ describe("handleDialComplete", () => {
       db.getCallBySid.mockResolvedValue(callFixture({ state: "completed", outcome: "transferred" }));
       const xml = await handleDialComplete("CA_TEST_0001", status);
       expect(db.updateCall.mock.calls[0]![1]).toMatchObject({ ended_at: expect.any(String) });
-      expect(parseTwiml(xml)).toEqual(["Say", "Record"]);
+      expect(parseTwiml(xml)).toEqual(["Say", "Record", "Hangup"]);
     },
   );
 

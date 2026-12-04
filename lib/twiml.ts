@@ -137,18 +137,36 @@ export function goodbyeTwiml(line: string): string {
 }
 
 /**
- * MESSAGE — could not connect; invite the caller to leave a voicemail.
+ * Where Twilio posts once a voicemail <Record> finishes. Relative on purpose:
+ * Twilio resolves it against the webhook that returned the TwiML (an absolute
+ * URL is only required for calls created with a `twiml` parameter, which
+ * Ghostline never does).
+ */
+export const RECORDED_PATH = "/api/voice/recorded";
+
+/**
+ * Leave-a-message ending: say the line, record, then end the call.
+ * Twilio's default <Record> action is the CURRENT document URL, so without an
+ * explicit action the recording re-posted to /api/voice/turn (or dial-complete,
+ * or incoming), which answered with the same prompt again: the caller was
+ * asked to leave a message over and over. The action goes to /api/voice/recorded,
+ * which hangs up; the <Hangup/> after it ends the call if Twilio skips the
+ * action (for example when nothing was recorded).
+ */
+function recordThenEnd(line: string): string {
+  const r = new VoiceResponse();
+  r.say(GHOSTLINE_VOICE, line);
+  r.record({ maxLength: 120, playBeep: true, action: RECORDED_PATH, method: "POST" });
+  r.hangup();
+  return r.toString();
+}
+
+/** * MESSAGE — could not connect; invite the caller to leave a voicemail.
  * Used for MEDIUM risk or when the caller claims to be family and fails
  * the safe-word challenge.
  */
 export function messageTwiml(): string {
-  const r = new VoiceResponse();
-  r.say(GHOSTLINE_VOICE, 
-    "I'm not able to connect this call right now. " +
-      "Please leave a message after the tone.",
-  );
-  r.record({ maxLength: 120, playBeep: true });
-  return r.toString();
+  return recordThenEnd("I'm not able to connect this call right now. Please leave a message after the tone.");
 }
 
 /**
@@ -266,10 +284,7 @@ export function emptyTwiml(): string {
  * Says goodbye and records a voicemail as a courtesy.
  */
 export function silenceGoodbyeTwiml(): string {
-  const r = new VoiceResponse();
-  r.say(GHOSTLINE_VOICE, "I'm sorry, I couldn't hear you. Please call back. Goodbye.");
-  r.record({ maxLength: 120, playBeep: true });
-  return r.toString();
+  return recordThenEnd("I'm sorry, I couldn't hear you. Please call back. Goodbye.");
 }
 
 // ---------------------------------------------------------------------------
@@ -282,11 +297,5 @@ export function silenceGoodbyeTwiml(): string {
  * never misses a legitimate message.
  */
 export function errorFallbackTwiml(): string {
-  const r = new VoiceResponse();
-  r.say(GHOSTLINE_VOICE, 
-    "We're experiencing a brief interruption. " +
-      "Please leave a message after the tone.",
-  );
-  r.record({ maxLength: 120, playBeep: true });
-  return r.toString();
+  return recordThenEnd("We're experiencing a brief interruption. Please leave a message after the tone.");
 }

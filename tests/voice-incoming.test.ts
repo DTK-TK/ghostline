@@ -72,7 +72,7 @@ describe("POST /api/voice/incoming", () => {
 
     const xml = await (await POST(twilioRequest("/api/voice/incoming", FORM))).text();
 
-    expect(parseTwiml(xml)).toEqual(["Say", "Record"]);
+    expect(parseTwiml(xml)).toEqual(["Say", "Record", "Hangup"]);
     expect(db.upsertCall).not.toHaveBeenCalled();
   });
 
@@ -82,7 +82,7 @@ describe("POST /api/voice/incoming", () => {
     const res = await POST(twilioRequest("/api/voice/incoming", FORM));
 
     expect(res.status).toBe(200);
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
   });
 });
 

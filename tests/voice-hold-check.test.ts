@@ -176,7 +176,7 @@ describe("POST /api/voice/hold-check: failures", () => {
     const res = await holdCheck(1);
 
     expect(res.status).toBe(200);
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
   });
 
   it("a database error returns safe TwiML", async () => {
@@ -185,7 +185,7 @@ describe("POST /api/voice/hold-check: failures", () => {
     const res = await holdCheck(1);
 
     expect(res.status).toBe(200);
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
   });
 
   it("rejects an invalid signature with 403 when mocks are off", async () => {

@@ -13,8 +13,9 @@
  * Print: use the Print button or the browser's own print (Ctrl/Cmd+P). Open
  * with ?print=1 to start the print dialog (handled in report-client.tsx).
  *
- * Cache Components is on, so the route-segment `dynamic` export is not
- * available. The data read happens inside <Suspense>, per request.
+ * Cache Components is off (next.config.ts has no cacheComponents), so the
+ * page is dynamic because it awaits params. The data read happens inside
+ * <Suspense>, per request.
  */
 
 import type { Metadata } from "next";

@@ -1,6 +1,7 @@
 /**
- * .kiro/settings/mcp.json: the Supabase MCP server, read-only, token from an
- * environment variable. Nothing secret is ever written into the file.
+ * .kiro/settings/mcp.json: the Supabase MCP server (read-only, token from an
+ * environment variable) and the Context7 docs server (no credentials at all).
+ * Nothing secret is ever written into the file.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
@@ -18,7 +19,7 @@ const server = config.mcpServers.supabase!;
 describe("the Supabase MCP server entry", () => {
   it("exists and is enabled", () => {
     expect(existsSync(path)).toBe(true);
-    expect(Object.keys(config.mcpServers)).toEqual(["supabase"]);
+    expect(Object.keys(config.mcpServers).sort()).toEqual(["context7", "supabase"]);
     expect(server.disabled).toBe(false);
   });
 
@@ -59,5 +60,17 @@ describe("the Supabase MCP server entry", () => {
     const pat = ["sbp", "aB3dE5fG7hJ9kL1mN2pQ4rS6tU8vW0xYzC".slice(0, 30)].join("_");
     const pasted = raw.replace("${SUPABASE_ACCESS_TOKEN}", pat);
     expect(scanLine(pasted.split("\n").find((l) => l.includes(pat))!)).toContain("Supabase access token (sbp_)");
+  });
+});
+
+describe("the Context7 MCP server entry", () => {
+  const c7 = config.mcpServers.context7!;
+  it("runs the official package through npx", () => {
+    expect(c7).toEqual({ command: "npx", args: ["-y", "@upstash/context7-mcp"] });
+  });
+  it("carries no API key, token or env block", () => {
+    expect(c7.env).toBeUndefined();
+    expect(c7.args.some((a) => /key|token/i.test(a))).toBe(false);
+    expect(raw).not.toMatch(/ctx7sk|CONTEXT7_API_KEY/);
   });
 });

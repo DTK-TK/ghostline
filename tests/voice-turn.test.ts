@@ -118,7 +118,7 @@ describe("POST /api/voice/turn: nextState to TwiML", () => {
   it("completed: says unable-to-connect and records a message", async () => {
     engineReturns("completed");
 
-    expect(parseTwiml(await (await turn()).text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await (await turn()).text())).toEqual(["Say", "Record", "Hangup"]);
   });
 });
 
@@ -268,7 +268,7 @@ describe("POST /api/voice/turn: silence", () => {
 
     const xml = await (await turn({ ...SPEECH, SpeechResult: "" })).text();
 
-    expect(parseTwiml(xml)).toEqual(["Say", "Record"]);
+    expect(parseTwiml(xml)).toEqual(["Say", "Record", "Hangup"]);
     expect(engine).not.toHaveBeenCalled();
     expect(db.updateCall).toHaveBeenCalledWith("CA_TEST_0001", { state: "completed", outcome: "dropped" });
   });
@@ -376,7 +376,7 @@ describe("POST /api/voice/turn: failures", () => {
   it("unknown CallSid: Say + Record fallback", async () => {
     db.getCallBySid.mockResolvedValue(null);
 
-    expect(parseTwiml(await (await turn()).text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await (await turn()).text())).toEqual(["Say", "Record", "Hangup"]);
     expect(engine).not.toHaveBeenCalled();
   });
 
@@ -386,7 +386,7 @@ describe("POST /api/voice/turn: failures", () => {
     const res = await turn();
 
     expect(res.status).toBe(200);
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
   });
 
   it("rejects an invalid signature with 403 when mocks are off", async () => {

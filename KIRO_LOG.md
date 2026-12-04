@@ -211,3 +211,12 @@ Judging runs Dec 16 2026 to Jan 29 2027, so the live site has to stay up for six
 - Demo banner, the "No active call" card and the always-on debug box are gone (debug shows with `?debug=1` during a call). On /dev/phone only the conversation panel scrolls.
 - Found on the way: the Tailwind Turbopack loader rule in `next.config.ts` treated `*.module.css` as global CSS, so every module class was `undefined`. The rule now skips CSS modules.
 - Checked with `scripts/design-compare.mjs` (headless Chrome, 1440px, mockup vs a fixture preview behind `DESIGN_PREVIEW=true`): no layout or style differences on text elements on all three pages.
+
+## Context7 MCP: docs check (Next.js 16, Twilio TwiML, supabase-js)
+
+- Added the Context7 MCP server to `.kiro/settings/mcp.json` next to the read-only Supabase one (no key). It connected after a reconnect in the Kiro MCP panel.
+- Kiro resolved `/vercel/next.js`, `/websites/twilio` and `/supabase/supabase-js` and queried one concept at a time, passing our pinned versions (Next.js 16.4.6, supabase-js 2.119.2).
+- **Found:** our three leave-a-message TwiML responses used `<Record>` without `action`. Twilio's default action is the current document URL, so after the caller left a message, the same webhook asked them to leave one again. Unit tests only checked the verbs, so they never caught it.
+- **Fixed:** one `recordThenEnd()` builder: Record with `action="/api/voice/recorded"`, then `<Hangup/>`. `/api/voice/recorded` is a new signed webhook that hangs up. Tests in `tests/twiml-record-action.test.ts`.
+- **Also:** `detectSessionInUrl: false` on the server Supabase client (the supabase-js server guidance). A stale comment claimed Cache Components was on; it is off.
+- **No change needed:** `proxy.ts`, `after()` in `lib/defer.ts`, `<Gather input="speech">`, the Polly `<Say>` voice, `<Dial>`, and `upsertCall`. Details are in `docs/kiro-evidence/07-mcp-docs-check.md`.

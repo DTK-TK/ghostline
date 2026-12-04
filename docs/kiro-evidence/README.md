@@ -9,5 +9,6 @@ Reports saved from the Kiro sessions that reviewed, planned and audited Ghostlin
 - [`05-full-software-audit.md`](05-full-software-audit.md): a 12-section audit of the whole product (flows, telephony, scoring, security, data, UI, reliability, deployment) with a severity-ranked issue list.
 - [`06-detection-eval.md`](06-detection-eval.md): before and after numbers for scam detection on 70 fixtures plus 10 news-based calls, rules-only and with Gemini, with the caveats.
 - [`07-mcp-schema-check.md`](07-mcp-schema-check.md): the read-only Supabase MCP server setup, and the live schema compared with migrations 0001-0008 and the zod schemas (done over REST because no token was available; says what still needs MCP).
+- [`07-mcp-docs-check.md`](07-mcp-docs-check.md): docs pulled through the Context7 MCP server (Next.js 16, Twilio TwiML, supabase-js) and checked against the voice webhooks, TwiML, proxy, `after()` and the database client; found and fixed a `<Record>` with no action that asked callers to leave a message again in a loop.
 
 The documents are kept as they were written, so older ones describe the project as it was then (for example, the judge fields they call unfilled are filled in the root README now).

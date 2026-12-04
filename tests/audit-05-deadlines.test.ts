@@ -251,7 +251,7 @@ describe("the turn route answers in time while things hang", () => {
     const { res, ms } = await answer(turn("Hello"));
     const xml = await res.text();
     expect(res.status).toBe(200);
-    expect(parseTwiml(xml)).toEqual(["Say", "Record"]);
+    expect(parseTwiml(xml)).toEqual(["Say", "Record", "Hangup"]);
     expect(xml).toContain("Please leave a message after the tone");
     expect(ms).toBe(VOICE_DEADLINE_MS);
     expect(ms).toBeLessThan(10_000);
@@ -264,7 +264,7 @@ describe("the other voice routes have the same deadline", () => {
     const { res, ms } = await answer(
       incomingRoute(twilioRequest("/api/voice/incoming", { CallSid: SID, From: "+15550009999", To: "+15555550100" })),
     );
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
     expect(ms).toBe(VOICE_DEADLINE_MS);
   });
 
@@ -278,7 +278,7 @@ describe("the other voice routes have the same deadline", () => {
   it("hold-check: a hung database gives the leave-a-message reply at 8 s", async () => {
     mem.hang.db = true;
     const { res, ms } = await answer(holdCheckRoute(twilioRequest("/api/voice/hold-check?n=1", { CallSid: SID })));
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
     expect(ms).toBe(VOICE_DEADLINE_MS);
   });
 
@@ -287,7 +287,7 @@ describe("the other voice routes have the same deadline", () => {
     const { res, ms } = await answer(
       dialCompleteRoute(twilioRequest("/api/voice/dial-complete", { CallSid: SID, DialCallStatus: "completed" })),
     );
-    expect(parseTwiml(await res.text())).toEqual(["Say", "Record"]);
+    expect(parseTwiml(await res.text())).toEqual(["Say", "Record", "Hangup"]);
     expect(ms).toBe(VOICE_DEADLINE_MS);
   });
 

@@ -210,3 +210,9 @@ describe("follow-up fixes", () => {
     expect(read("app/design-preview/[page]/page.tsx")).toContain('if (process.env.DESIGN_PREVIEW !== "true") notFound();');
   });
 });
+
+describe("docs check: Supabase server client", () => {
+  it("turns off session storage, token refresh and URL session detection (supabase-js server guidance)", () => {
+    expect(read("lib/db.ts")).toContain("{ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }");
+  });
+});

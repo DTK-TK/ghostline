@@ -79,7 +79,8 @@ describe("no other <Say> in the voice code", () => {
   it("every .say( in lib/twiml.ts passes GHOSTLINE_VOICE", () => {
     const source = readFileSync(join(root, "lib/twiml.ts"), "utf8");
     const calls = source.match(/\.say\([^)]*/g) ?? [];
-    expect(calls.length).toBeGreaterThanOrEqual(14);
+    // 12 since the three leave-a-message prompts share recordThenEnd(); the scan must still find them all.
+    expect(calls.length).toBeGreaterThanOrEqual(12);
     for (const call of calls) expect(call).toContain("GHOSTLINE_VOICE");
   });
 
