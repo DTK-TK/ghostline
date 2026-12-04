@@ -78,14 +78,34 @@ export function messageWasTaken(events: CallEventRow[], opts: AlertCallOptions =
   );
 }
 
+/** "Hello, this is Maple Clinic calling for Mrs. Whitfield." A line that only says who is calling. */
+const INTRO =
+  /^\s*(?:(?:hi|hello|hey|good (?:morning|afternoon|evening))\b[\s,!.]*)?(?:(?:this is|it's|it is|my name is|i'm|i am)\b|[\w .'-]{0,40}\bcalling (?:from|for|on behalf of)\b)/i;
+/** Greetings and sign-offs carry no message. */
+const SMALL_TALK =
+  /^\s*(?:(?:hi|hello|hey|good (?:morning|afternoon|evening|day)|thank you|thanks|bye|goodbye|that is all|that's all|have a (?:good|nice|great) (?:day|one))\b[^a-z]*)+$|^\s*(?:that is all|that's all)\b/i;
+
 /**
- * The 1-2 sentences for the message SMS. The AI summary when it is a real one
- * and says nothing about the safe word, else the caller's own first lines.
+ * The caller turn that carries the reason for the call, quoted in the message
+ * SMS (buildMessageSms takes its first one or two sentences and trims with
+ * "..."): the turn right after the caller introduces themselves, else the
+ * longest turn that is not a greeting, introduction or sign-off, else the
+ * first line. Only the caller's own stored words are used, never the AI
+ * summary, and never a safe word attempt or redacted line (callerLines).
  */
-export function messageSummary(call: CallRow, events: CallEventRow[]): string {
-  const ai = (call.summary ?? "").trim();
-  const usable = ai !== "" && !/^Turn \d+:/.test(ai) && !/safe ?word|family word|secret word|password|passcode/i.test(ai);
-  return usable ? ai : callerLines(events).join(" ");
+export function messageSummary(_call: CallRow, events: CallEventRow[]): string {
+  const lines = callerLines(events);
+  if (lines.length === 0) return "";
+  const talk = (l: string) => SMALL_TALK.test(l);
+  const intro = lines.findIndex((l) => INTRO.test(l));
+  if (intro >= 0) {
+    const next = lines.slice(intro + 1).find((l) => !talk(l));
+    if (next) return next;
+  }
+  const candidates = lines.filter((l) => !talk(l) && !INTRO.test(l));
+  if (candidates.length > 0) return candidates.reduce((a, b) => (b.length > a.length ? b : a));
+  // Only an introduction (or small talk): quote the introduction itself.
+  return lines.find((l) => !talk(l)) ?? lines[0]!;
 }
 
 function alertTypesSent(events: CallEventRow[]): Set<string> {

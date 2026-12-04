@@ -145,11 +145,36 @@ describe("message relay (a LOW or MEDIUM caller left a message)", () => {
     expect(m.sendMessageRelay).not.toHaveBeenCalled();
   });
 
-  it("the summary is the AI's one when real and safe-word free, else the caller's own words", async () => {
+  it("quotes the turn that carries the reason: the one after the introduction", async () => {
     const { messageSummary } = await import("@/lib/alert-call");
-    const ev = [said("This is Maple Clinic."), said("Please call us back.")] as never[];
-    expect(messageSummary({ summary: "Maple Clinic confirming an appointment." } as never, ev)).toBe("Maple Clinic confirming an appointment.");
-    expect(messageSummary({ summary: "Turn 3: This is Maple" } as never, ev)).toBe("This is Maple Clinic. Please call us back.");
-    expect(messageSummary({ summary: "Caller was asked for the safe word." } as never, ev)).toBe("This is Maple Clinic. Please call us back.");
+    const ev = [
+      said("Hello, this is Maple Clinic calling for Mrs. Whitfield."),
+      said("We are confirming your appointment on Thursday at ten. Please call us back if you need to change it."),
+      said("That is all from us. Thank you, and have a good day."),
+    ] as never[];
+    // Never the AI summary, even a good one: the SMS quotes the caller's own words.
+    expect(messageSummary({ summary: "Maple Clinic confirming an appointment." } as never, ev)).toBe(
+      "We are confirming your appointment on Thursday at ten. Please call us back if you need to change it.",
+    );
   });
+
+  it("without an introduction: the longest turn that is not a greeting or sign-off", async () => {
+    const { messageSummary } = await import("@/lib/alert-call");
+    const ev = [said("Hi there."), said("Your parcel could not be delivered, we will try again tomorrow."), said("Thanks, bye.")] as never[];
+    expect(messageSummary({ summary: null } as never, ev)).toBe("Your parcel could not be delivered, we will try again tomorrow.");
+  });
+
+  it("an introduction alone is quoted, and the next turn is skipped if it is only a sign-off", async () => {
+    const { messageSummary } = await import("@/lib/alert-call");
+    const ev = [said("Hello, this is Bob from the hardware store."), said("Thank you, goodbye.")] as never[];
+    expect(messageSummary({ summary: null } as never, ev)).toBe("Hello, this is Bob from the hardware store.");
+  });
+
+  it("never quotes a safe word attempt, a redacted line or the AI summary", async () => {
+    const { messageSummary } = await import("@/lib/alert-call");
+    const ev = [said("It's Emma."), said("[safe word attempt]"), said("the word is [redacted] okay")] as never[];
+    const out = messageSummary({ summary: "Caller was asked for the safe word." } as never, ev);
+    expect(out).toBe("It's Emma.");
+    expect(out).not.toMatch(/redacted|safe word/i);
+  });;
 });

@@ -392,6 +392,22 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
     pushSystem("Call ended by you.");
   };
 
+  // The call ended (Hang up, or Ghostline ended it): close it on the server
+  // at once, through the same finalize path as Twilio's status webhook, so the
+  // family's text arrives within seconds. Once per call; the server side is
+  // idempotent anyway (each SMS is claimed at most once per recipient).
+  const endedOnServer = useRef<string | null>(null);
+  useEffect(() => {
+    const sid = activeCall?.callSid;
+    if (phase !== "ended" || !sid || endedOnServer.current === sid) return;
+    endedOnServer.current = sid;
+    void fetch("/api/dev/phone/hangup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callSid: sid }),
+    }).catch(() => undefined);
+  }, [phase, activeCall?.callSid]);
+
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------

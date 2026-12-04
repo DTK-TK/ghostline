@@ -174,6 +174,10 @@ describe("doctor, the legitimate scenario (task 24, second half)", () => {
       expect(s.body).not.toMatch(/GHOSTLINE (HIGH|MEDIUM|LOW):|STEPS|safe word/i);
     }
     expect(new Set(mem.sms.map((s) => s.body)).size).toBe(1);
+    // It quotes the actual message (the turn after the introduction), not the greeting.
+    expect(mem.sms[0]!.body).toContain("Thursday at ten");
+    expect(mem.sms[0]!.body).toContain('"We are confirming your appointment on Thursday at ten.');
+    expect(mem.sms[0]!.body).not.toContain("Mrs. Whitfield");
     const alerts = mem.events.filter((e) => e.type === "alert_sent");
     expect(alerts.map((e) => e.payload.alert_type)).toEqual(["message", "message"]);
     expect(mem.connected).toEqual([]);
