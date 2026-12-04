@@ -6,7 +6,7 @@
  * Interface:
  *   sendSms(to, body) — sends an SMS alert
  *   startCallbackCall(to, callSid, claimedName) — initiates an outbound callback
- *   connectCall(callSid, toNumber) — transfers the screening call to the senior
+ *   connectCall(callSid, toNumber, info) — transfers the screening call to the senior
  *   endCall(callSid) — hangs up an active call
  *
  * Implementations:
@@ -18,6 +18,20 @@ import twilio from "twilio";
 import { adminDb } from "@/lib/db";
 import { normaliseBaseUrl } from "@/lib/base-url";
 import { maskPhone, maskPhonesInText } from "@/lib/phone";
+import { cleanSmsText, capSmsText } from "@/lib/sms-text";
+
+/** Who was put through, and why. Shown on the /dev/phone family phone. */
+export interface ConnectInfo {
+  /** Claimed name or contact name. Null shows as "a family member". */
+  name: string | null;
+  reason: "safe_word" | "known_contact";
+}
+
+/** "Ghostline put through a call from Emma (safe word correct)". ASCII, no URLs, name capped. */
+export function connectedCallBody(info: ConnectInfo): string {
+  const name = capSmsText(cleanSmsText(info.name), 40) || (info.reason === "known_contact" ? "a known contact" : "a family member");
+  return `Ghostline put through a call from ${name} (${info.reason === "safe_word" ? "safe word correct" : "known contact"})`;
+}
 
 /** Twilio REST request limit. The callback start is raced against a tighter 2.5 s in lib/callback.ts. */
 export const TWILIO_REST_TIMEOUT_MS = 5000;
@@ -47,8 +61,9 @@ export interface TelephonyProvider {
    * In Twilio this is done via TwiML <Dial>; for mock this is a no-op.
    * @param callSid - Twilio CallSid of the screening call
    * @param toNumber - Senior's phone number
+   * @param info - Who was put through and why (the mock records it)
    */
-  connectCall(callSid: string, toNumber: string): Promise<void>;
+  connectCall(callSid: string, toNumber: string, info?: ConnectInfo): Promise<void>;
 
   /**
    * End an active call immediately.
@@ -107,7 +122,7 @@ export class TwilioTelephony implements TelephonyProvider {
     });
   }
 
-  async connectCall(callSid: string, toNumber: string): Promise<void> {
+  async connectCall(callSid: string, toNumber: string, info?: ConnectInfo): Promise<void> {
     // For Twilio, connecting a call is done via TwiML (<Dial> verb) in the
     // response to the turn webhook. The turn route handles this by returning
     // connectTwiml(). This method is a no-op for Twilio because the connection
@@ -117,6 +132,7 @@ export class TwilioTelephony implements TelephonyProvider {
     // implementations that may need to track state.
     void callSid;
     void toNumber;
+    void info;
   }
 
   async endCall(callSid: string): Promise<void> {
@@ -152,8 +168,14 @@ export class MockTelephony implements TelephonyProvider {
     });
   }
 
-  async connectCall(callSid: string, toNumber: string): Promise<void> {
+  /** Records the put-through as a "connected_call" row, so /dev/phone can show it. */
+  async connectCall(callSid: string, toNumber: string, info?: ConnectInfo): Promise<void> {
     console.log(`[MockTelephony] Call ${callSid} connected → ${maskPhone(toNumber)}`);
+    await adminDb().from("mock_messages").insert({
+      to_number: toNumber,
+      body: connectedCallBody(info ?? { name: null, reason: "safe_word" }),
+      kind: "connected_call",
+    });
   }
 
   async endCall(callSid: string): Promise<void> {

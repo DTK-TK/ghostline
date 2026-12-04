@@ -58,3 +58,10 @@
 .stamp { align-self: center; font-size: 13px; color: #737373; }
 .smsEmpty { align-self: center; font-size: 14px; color: #8a8a8a; text-align: center; }
 .voiceNote:empty { padding: 0; min-height: 0; }
+/* Family phone additions (not in the mockup): who is put through, and whose phone. */
+.connected { align-self: stretch; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #0c1a14; border: 1px solid #1e4d3a; font-size: 15px; line-height: 1.5; }
+.connectedTitle { color: #6ee7b7; font-weight: 600; }
+.connectedText { color: #a3a3a3; }
+.people { display: flex; gap: 4px; margin-top: 6px; padding: 3px; border-radius: 9px; background: #141414; border: 1px solid #262626; }
+.person { min-height: 32px; padding: 0 14px; border-radius: 7px; border: 0; background: transparent; color: #a3a3a3; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.personOn { background: #1f1f1f; color: #fafafa; }

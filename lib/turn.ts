@@ -17,6 +17,7 @@ import { engine } from "@/lib/conversation";
 import { countConsecutiveSilence } from "@/lib/silence";
 import { GOODBYE_LINE } from "@/lib/time-waster";
 import { recordTimeWastedExit } from "@/lib/time-waster-exit";
+import { recordConnectedCall } from "@/lib/connected-call";
 
 /** Consecutive silent turns before giving up. */
 export const SILENCE_LIMIT = 2;
@@ -195,6 +196,16 @@ export async function processTurn(input: TurnInput): Promise<TurnResult> {
     ...(finalOutcome ? { outcome: finalOutcome } : {}),
     ...(endedAt ? { ended_at: endedAt } : {}),
   });
+
+  // Put through to the resident (safe word correct): the mock records it for /dev/phone.
+  if ((nextState === "verified" || nextState === "transferring") && !TERMINAL.includes(call.state)) {
+    await recordConnectedCall({
+      callSid,
+      seniorPhone: household.senior_phone,
+      reason: "safe_word",
+      claimedIdentity: (await getCallBySid(callSid))?.claimed_identity ?? call.claimed_identity,
+    });
+  }
 
   return {
     ...base,

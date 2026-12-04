@@ -8,9 +8,9 @@
 export type SmsLevel = "HIGH" | "MEDIUM" | "LOW";
 
 export interface SmsView {
-  kind: "alert" | "steps" | "plain";
+  kind: "alert" | "steps" | "message" | "plain";
   simulated: boolean;
-  /** Bold lead-in, e.g. "High-risk call." Only for alerts. */
+  /** Bold lead-in: "High-risk call." for alerts, "Message for Grandma." for a relayed message. */
   headline: string | null;
   level: SmsLevel | null;
   /** Alert: the sentence text. Plain: the whole body. */
@@ -45,6 +45,13 @@ export function describeSms(body: string): SmsView {
   if (alert) {
     const level = alert[1] as SmsLevel;
     return { ...base, kind: "alert", level, headline: LEVELS[level], text: alert[2]!.trim() };
+  }
+
+  // A relayed message (lib/alerts.ts buildMessageSms): a normal text, not an alert.
+  const msg = rest.match(/^GHOSTLINE MESSAGE for Grandma from ([\s\S]*)$/);
+  if (msg) {
+    const level = /Risk: MEDIUM\.?$/.test(msg[1]!) ? "MEDIUM" : "LOW";
+    return { ...base, kind: "message", level, headline: "Message for Grandma.", text: `From ${msg[1]!.trim()}` };
   }
 
   const steps = rest.match(/^GHOSTLINE STEPS(?:\s*\(.*?\))?:\s*([\s\S]*)$/);

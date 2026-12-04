@@ -19,6 +19,11 @@
  *      practices without accusing anyone.
  *
  * Both messages include the PUBLIC_BASE_URL dashboard link.
+ *
+ *   3. MESSAGE RELAY - sendMessageRelay(): a LOW or MEDIUM caller left a
+ *      message. Same recipients, same at-most-once claim (alert_type
+ *      "message"). lib/alert-call.ts never sends it and a risk alert for the
+ *      same call.
  */
 
 import { getTelephony } from "@/lib/providers";
@@ -31,10 +36,10 @@ import {
 } from "@/lib/db";
 import { maskPhone } from "@/lib/phone";
 import { publicBaseUrl } from "@/lib/base-url";
-import { fitFields, fieldForSms, SMS_MAX } from "@/lib/sms-text";
+import { fitFields, fieldForSms, capSmsText, cleanSmsText, SMS_MAX } from "@/lib/sms-text";
 import { safeWordSmsWord } from "@/lib/live-format";
 import type { SafeWordResult } from "@/lib/live-status";
-import type { CallRow, RiskLevel } from "@/lib/db";
+import type { AlertType, CallRow, RiskLevel } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -146,6 +151,76 @@ export function buildChecklistSms(
 }
 
 // ---------------------------------------------------------------------------
+// Message relay (LOW / MEDIUM caller left a message)
+// ---------------------------------------------------------------------------
+
+export interface MessageContext {
+  call: CallRow;
+  /** "low" or "medium". Anything else is reported as LOW. */
+  level: RiskLevel | null;
+  /** Who the caller said they are (already validated), or null. */
+  claimedIdentity: string | null;
+  /** 1-2 sentences of what they said. Caller-derived: cleaned and capped here. */
+  summary: string;
+}
+
+/** Titles whose full stop does not end a sentence. */
+const TITLE = /\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Prof)\.$/;
+
+/** The first one or two sentences of `text`. "Dr. Lee" and "Mrs. Whitfield" are not split. */
+export function firstSentences(text: string, count = 2): string {
+  const parts = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [];
+  const sentences: string[] = [];
+  for (const part of parts) {
+    const last = sentences.length - 1;
+    if (last >= 0 && TITLE.test(sentences[last]!.trimEnd())) sentences[last] += part;
+    else sentences.push(part);
+  }
+  return sentences.slice(0, count).join(" ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * GHOSTLINE MESSAGE for Grandma from <who> (<***1234>): "<summary>". Risk: LOW. <link>
+ * ASCII only, at most SMS_MAX characters, the link appended last and never cut,
+ * SIMULATED: prefix for simulated calls. The summary shrinks first, then the name.
+ * Carries nothing about the safe word.
+ */
+export function buildMessageSms(context: MessageContext, dashboardUrl: string): string {
+  const prefix = context.call.is_simulated ? "SIMULATED: " : "";
+  const risk = context.level === "medium" ? "MEDIUM" : "LOW";
+  const masked = maskPhone(context.call.from_number);
+  const suffix = ` ${dashboardUrl}`;
+  // A closing full stop is dropped: the template adds its own after the quote.
+  const summaryText = cleanSmsText(firstSentences(context.summary)).replace(/\.+$/, "") || "No details given";
+  let whoMax = 40;
+  let summaryMax = summaryText.length;
+  for (;;) {
+    const who = fieldForSms(context.claimedIdentity, whoMax, "unknown caller");
+    const summary = cleanSmsText(capSmsText(summaryText, summaryMax)) || "...";
+    const text = `${prefix}GHOSTLINE MESSAGE for Grandma from ${who} (${masked}): "${summary}". Risk: ${risk}.`;
+    if (text.length + suffix.length <= SMS_MAX) return text + suffix;
+    if (summaryMax > 20) summaryMax -= 1;
+    else if (whoMax > 6) whoMax -= 1;
+    else return text.slice(0, Math.max(0, SMS_MAX - suffix.length)) + suffix;
+  }
+}
+
+/** Send the message SMS to every family member who gets alerts. Once per recipient. */
+export async function sendMessageRelay(context: MessageContext): Promise<void> {
+  const recipients = await getAlertRecipients(context.call.household_id);
+  if (recipients.length === 0) return;
+  const body = buildMessageSms(context, `${publicBaseUrl()}/calls/${context.call.id}`);
+  const telephony = getTelephony();
+  const level: RiskLevel = context.level === "medium" ? "medium" : "low";
+  for (const member of recipients) {
+    try {
+      await sendOnce(telephony, { call: context.call, level }, member, "message", body);
+    } catch (err) {
+      console.error("[alerts] message recipient failed:", maskPhone(member.phone), err instanceof Error ? err.name : "error");
+    }
+  }
+}
+// ---------------------------------------------------------------------------
 // Main function
 // ---------------------------------------------------------------------------
 
@@ -212,9 +287,9 @@ export async function sendAlerts(context: AlertContext): Promise<void> {
  */
 async function sendOnce(
   telephony: ReturnType<typeof getTelephony>,
-  context: AlertContext,
+  context: Pick<AlertContext, "call" | "level">,
   member: { id: string; phone: string },
-  alertType: "risk" | "checklist",
+  alertType: AlertType,
   body: string,
 ): Promise<void> {
   const claimed = await claimAlertEvent({
@@ -244,7 +319,7 @@ async function sendOnce(
 /** Best effort: a status that cannot be written must not undo or repeat a send. */
 async function recordStatus(
   callId: string,
-  alertType: "risk" | "checklist",
+  alertType: AlertType,
   recipientId: string,
   status: "sent" | "failed",
 ): Promise<void> {

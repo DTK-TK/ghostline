@@ -193,7 +193,8 @@ export const CallEventPayloadSchema = z.discriminatedUnion("type", [
     type: z.literal("alert_sent"),
     channel: z.enum(["sms", "call"]),
     recipient: z.string(),
-    alert_type: z.enum(["risk", "checklist"]),
+    // "message": a LOW/MEDIUM caller left a message (lib/alerts.ts sendMessageRelay).
+    alert_type: z.enum(["risk", "checklist", "message"]),
     level: RiskLevelSchema.optional(),
     recipient_id: z.string().optional(),
     status: z.enum(["sending", "sent", "failed"]).optional(),
@@ -643,10 +644,12 @@ async function takeOverFailedAlert(row: CallEventInsert): Promise<boolean> {
   return (data?.length ?? 0) > 0;
 }
 
+/** The three family SMS kinds, one alert_sent row each per recipient. */
+export type AlertType = "risk" | "checklist" | "message";
 /** Record how an alert send ended: "sent" or "failed". */
 export async function setAlertStatus(
   callId: string,
-  alertType: "risk" | "checklist",
+  alertType: AlertType,
   recipientId: string,
   status: AlertStatus,
 ): Promise<void> {

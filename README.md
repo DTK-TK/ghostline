@@ -146,6 +146,7 @@ Requirements: Node.js 20 or newer, npm, a Supabase project (free tier is fine). 
    supabase/migrations/0006_fraud_report_unique.sql
    supabase/migrations/0007_twilio_number.sql
    supabase/migrations/0008_dev_phone_turns.sql
+   supabase/migrations/0009_mock_connected_call.sql
    ```
 4. Load the demo household by running `supabase/seeds/demo.sql` (household "Sun", two family members who get alerts, one trusted contact, a bcrypt-hashed demo safe word). It is safe to run twice. Unset values fall back to fake 555 numbers; use only teammates' verified numbers if you set real ones.
 5. Start the app:

@@ -14,6 +14,10 @@ export interface ViewMessage {
 export interface ViewSms {
   id: string;
   view: SmsView;
+  /** "connected": Ghostline put the call through (a mock connected_call row). */
+  kind?: "sms" | "connected";
+  /** Connected card: who was put through, e.g. "from Emma (safe word correct)". */
+  detail?: string;
 }
 
 export interface PhoneViewProps {
@@ -33,14 +37,26 @@ export interface PhoneViewProps {
   callbackCard?: ReactNode;
   input?: ReactNode;
   debug?: ReactNode;
-  /** Family phone. */
+  /** Family phone: whose phone is shown, and the people to switch between. */
   alertName: string | null;
+  people?: string[];
+  onPickPerson?(name: string): void;
   sms: ViewSms[];
   smsStamp: string | null;
   smsStagger?: boolean;
 }
 
+function ConnectedCard({ sms, delay }: { sms: ViewSms; delay: string }) {
+  return (
+    <div className={`up ${s.connected}`} style={{ animationDelay: delay }} data-testid="connected-call">
+      <span className={s.connectedTitle}>Call put through to Grandma</span>
+      {sms.detail ? <span className={s.connectedText}>{sms.detail}</span> : null}
+    </div>
+  );
+}
+
 function SmsBubble({ sms, delay }: { sms: ViewSms; delay: string }) {
+  if (sms.kind === "connected") return <ConnectedCard sms={sms} delay={delay} />;
   const v = sms.view;
   const cls = v.level === "HIGH" ? s.smsHigh : v.level === "MEDIUM" ? s.smsMedium : s.smsLow;
   return (
@@ -48,6 +64,10 @@ function SmsBubble({ sms, delay }: { sms: ViewSms; delay: string }) {
       {v.kind === "alert" ? (
         <>
           <span className={cls}>{v.headline}</span> {v.text}
+        </>
+      ) : v.kind === "message" ? (
+        <>
+          <span className={s.smsTitle}>{v.headline}</span> {v.text}
         </>
       ) : v.kind === "steps" ? (
         <>
@@ -138,6 +158,21 @@ export function PhoneView(p: PhoneViewProps) {
                 </span>
                 <span className={s.phoneName}>Ghostline</span>
                 <span className={s.phoneSub}>{p.alertName ? `${p.alertName}'s phone` : "Family phone"} · family alerts</span>
+                {p.people && p.people.length > 1 ? (
+                  <div className={s.people} role="group" aria-label="Whose phone">
+                    {p.people.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        className={`${s.person} ${name === p.alertName ? s.personOn : ""}`}
+                        aria-pressed={name === p.alertName}
+                        onClick={() => p.onPickPerson?.(name)}
+                      >
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               {p.sms.length === 0 ? <span className={s.smsEmpty}>No alerts yet. They appear here when a call ends.</span> : null}
               {p.sms.map((m, i) => (

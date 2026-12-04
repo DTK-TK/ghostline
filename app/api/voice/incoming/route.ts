@@ -14,6 +14,7 @@
  */
 import { validateTwilioRequest, twimlResponse } from "@/lib/twilio-validate";
 import { errorFallbackTwiml, greetingTwiml, connectTwiml } from "@/lib/twiml";
+import { recordConnectedCall } from "@/lib/connected-call";
 import {
   getHouseholdByPhone,
   isTrustedContact,
@@ -69,6 +70,13 @@ async function answerIncoming(params: Record<string, string>): Promise<Response>
       from_number: from,
       state: "completed",
       outcome: "transferred",
+    });
+    // A no-op on Twilio (<Dial> connects); recorded by the mock. Runs after the response.
+    await recordConnectedCall({
+      callSid,
+      seniorPhone: household.senior_phone,
+      reason: "known_contact",
+      contact: { householdId: household.id, phone: from },
     });
     return twimlResponse(connectTwiml(household.senior_phone, twilioNumber, baseUrl));
   }

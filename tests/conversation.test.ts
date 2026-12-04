@@ -550,13 +550,15 @@ describe("engine: transitions, dedup, fallback, floor, updateCall", () => {
       expect(out.reply).toBe("Sorry, I didn't catch that. What's the family word?");
     });
 
-    it("LOW, no claim, 3 caller turns -> completed with no alert", async () => {
+    it("LOW, no claim, 3 caller turns -> completed, and the message is relayed", async () => {
       const alerts = await import("@/lib/alert-call");
       vi.mocked(alerts.alertCall).mockClear();
       const { engine } = await setup({ ai: aiTurn({ risk_score: 0 }), events: callerTurns(3) });
       const out = await run(engine);
       expect(out.nextState).toBe("completed");
-      expect(alerts.alertCall).not.toHaveBeenCalled();
+      // A message was taken: relayed to the family (lib/alert-call.ts decides it is a message SMS).
+      expect(alerts.alertCall).toHaveBeenCalledTimes(1);
+      expect(alerts.alertCall).toHaveBeenCalledWith(expect.any(String), { messageTaken: true });
     });
 
     it("LOW, no claim, 2 caller turns -> still screening", async () => {

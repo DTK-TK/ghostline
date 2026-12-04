@@ -12,7 +12,7 @@ vi.mock("@/lib/db", () => ({
   }),
 }));
 vi.mock("@/lib/turn", () => ({ processTurn: vi.fn() }));
-vi.mock("@/lib/time-waster", () => ({ timeWastedView: vi.fn() }));
+vi.mock("@/lib/time-waster", async (orig) => ({ ...(await orig<typeof import("@/lib/time-waster")>()), timeWastedView: vi.fn() }));
 vi.mock("@/lib/callback", () => ({ recordCallbackResult: vi.fn() }));
 
 import { devToolsEnabled } from "@/lib/dev-gate";

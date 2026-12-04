@@ -19,6 +19,7 @@ import {
   isTrustedContact,
   createCall,
 } from "@/lib/db";
+import { recordConnectedCall } from "@/lib/connected-call";
 
 export const runtime = "nodejs";
 
@@ -60,6 +61,12 @@ export async function POST(req: Request): Promise<Response> {
         from_number: fromNumber,
         state: "completed",
         outcome: "transferred",
+      });
+      await recordConnectedCall({
+        callSid,
+        seniorPhone: household.senior_phone,
+        reason: "known_contact",
+        contact: { householdId: household.id, phone: fromNumber },
       });
 
       return Response.json({

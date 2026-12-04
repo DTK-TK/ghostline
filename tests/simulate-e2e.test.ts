@@ -13,6 +13,7 @@ const mem = vi.hoisted(() => ({
   calls: [] as Record<string, any>[],
   events: [] as Record<string, any>[],
   sms: [] as { to: string; body: string }[],
+  connected: [] as { callSid: string; to: string; info: unknown }[],
   reports: [] as string[],
   timeWaster: false,
   seq: 0,
@@ -44,6 +45,7 @@ vi.mock("@/lib/db", async () => {
     },
     getHousehold: async () => household,
     getAlertRecipients: async () => FAMILY,
+    getContactsForHousehold: async () => [],
     createCall: async (c: Record<string, any>) => {
       const row = {
         id: `00000000-0000-4000-8000-${String(++mem.seq).padStart(12, "0")}`,
@@ -103,6 +105,10 @@ vi.mock("@/lib/providers", async (orig) => {
       sendSms: async (to: string, body: string) => {
         mem.sms.push({ to, body });
       },
+      // MockTelephony would write a "connected_call" mock_messages row.
+      connectCall: async (callSid: string, to: string, info: unknown) => {
+        mem.connected.push({ callSid, to, info });
+      },
     }),
   };
 });
@@ -125,6 +131,7 @@ beforeEach(() => {
   mem.calls = [];
   mem.events = [];
   mem.sms = [];
+  mem.connected = [];
   mem.reports = [];
   mem.timeWaster = false;
   vi.stubEnv("AI_PROVIDER", "mock");
@@ -150,14 +157,27 @@ async function run(scenarioId: string) {
 }
 
 describe("doctor, the legitimate scenario (task 24, second half)", () => {
-  it("ends LOW with no alert SMS and no report", async () => {
+  it("ends LOW and sends exactly one message SMS to each family member, no scam alert, no report", async () => {
     const call = await run("doctor");
     expect(call.is_simulated).toBe(true);
     expect(call.ended_at).not.toBeNull();
     expect(call.risk_level).toBe("low");
-    expect(mem.sms).toEqual([]);
+    // One message SMS per family member (both of them), and nothing else.
+    expect(mem.sms.map((s) => s.to).sort()).toEqual(FAMILY.map((m) => m.phone).sort());
+    for (const s of mem.sms) {
+      expect(s.body.startsWith("SIMULATED: GHOSTLINE MESSAGE for Grandma from ")).toBe(true);
+      expect(s.body).toContain("(***0000)");
+      expect(s.body).toContain("Risk: LOW.");
+      expect(s.body.endsWith(`https://ghostline.test/calls/${call.id}`)).toBe(true);
+      expect(s.body.length).toBeLessThanOrEqual(320);
+      expect(s.body).toMatch(/^[\x20-\x7e]*$/);
+      expect(s.body).not.toMatch(/GHOSTLINE (HIGH|MEDIUM|LOW):|STEPS|safe word/i);
+    }
+    expect(new Set(mem.sms.map((s) => s.body)).size).toBe(1);
+    const alerts = mem.events.filter((e) => e.type === "alert_sent");
+    expect(alerts.map((e) => e.payload.alert_type)).toEqual(["message", "message"]);
+    expect(mem.connected).toEqual([]);
     expect(mem.reports).toEqual([]);
-    expect(mem.events.some((e) => e.type === "alert_sent")).toBe(false);
   });
 
   // Judge bug 1: the doctor scenario "finished" with an empty view and no /calls row.
@@ -202,6 +222,14 @@ describe("doctor, the legitimate scenario (task 24, second half)", () => {
 });
 
 describe("grandchild with the safe word", () => {
+  it("is put through: one connected_call to the resident, and no alert or message SMS", async () => {
+    const call = await run("grandchild");
+    expect(call.state).toBe("verified");
+    expect(mem.connected).toHaveLength(1);
+    expect(mem.connected[0]).toMatchObject({ callSid: call.call_sid, to: "+15550000000", info: { reason: "safe_word" } });
+    expect(mem.sms).toEqual([]);
+    expect(mem.events.some((e) => e.type === "alert_sent")).toBe(false);
+  });
   it("is verified and no stored event contains the scripted word", async () => {
     const call = await run("grandchild");
     expect(call.state).toBe("verified");
@@ -242,6 +270,14 @@ describe("grandparent (task 24, first half)", () => {
     // The scammer was challenged before any alert, so it is never "not asked".
     expect(word).not.toBe("not asked");
     expect(["asked", "correct", "wrong"]).toContain(word);
+  });
+  it.each(["grandparent", "cra", "bank"])("%s still sends only the scam alert: no message SMS, no connected call", async (id) => {
+    await run(id);
+    expect(mem.sms.length).toBeGreaterThan(0);
+    expect(mem.sms.every((s) => /^SIMULATED: GHOSTLINE (HIGH|STEPS)/.test(s.body))).toBe(true);
+    expect(mem.sms.some((s) => s.body.includes("GHOSTLINE MESSAGE"))).toBe(false);
+    expect(mem.events.some((e) => e.type === "alert_sent" && e.payload.alert_type === "message")).toBe(false);
+    expect(mem.connected).toEqual([]);
   });
   it("reaches HIGH", async () => {
     const call = await run("grandparent");

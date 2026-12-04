@@ -40,25 +40,27 @@ export default async function DevPhonePage() {
     );
   }
 
-  // Who gets the alerts per household: the first family member with gets_alerts.
+  // Who gets the alerts per household, for the family phone and its person switch.
+  // Numbers are masked here exactly like the inbox masks to_number, so the
+  // browser can match each text to its recipient without the full number.
   const { data: members } = await adminDb()
     .from("family_members")
-    .select("household_id, name, gets_alerts")
+    .select("household_id, name, phone, gets_alerts")
     .eq("gets_alerts", true)
-    .order("id", { ascending: true });
-  const alertName = new Map<string, string>();
+    .order("name", { ascending: true });
+  const alertMembers = new Map<string, { name: string; phone: string }[]>();
   for (const m of members ?? []) {
-    if (typeof m.household_id === "string" && typeof m.name === "string" && !alertName.has(m.household_id)) {
-      alertName.set(m.household_id, m.name);
-    }
+    if (typeof m.household_id !== "string" || typeof m.name !== "string" || typeof m.phone !== "string") continue;
+    const list = alertMembers.get(m.household_id) ?? [];
+    list.push({ name: m.name, phone: maskPhone(m.phone) });
+    alertMembers.set(m.household_id, list);
   }
 
   // Mask on the server: the full number never reaches the browser.
   const households = (data ?? []).map((row) => {
     const h = HouseholdSchema.pick({ id: true, family_name: true, senior_phone: true }).parse(row);
-    return { ...h, senior_phone: maskPhone(h.senior_phone), alert_name: alertName.get(h.id) ?? null };
+    return { ...h, senior_phone: maskPhone(h.senior_phone), alert_members: alertMembers.get(h.id) ?? [] };
   });
-
   return (
     <AppShell active="try">
       <PhoneClient households={households} />

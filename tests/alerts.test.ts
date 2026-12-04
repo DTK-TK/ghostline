@@ -9,7 +9,7 @@ vi.mock("@/lib/db", () => ({
   appendEvent: vi.fn(),
 }));
 
-import { buildAlertSms, buildChecklistSms, paymentBranch, type AlertContext } from "@/lib/alerts";
+import { buildAlertSms, buildChecklistSms, buildMessageSms, firstSentences, paymentBranch, type AlertContext, type MessageContext } from "@/lib/alerts";
 import type { CallRow } from "@/lib/db";
 
 const call: CallRow = {
@@ -171,5 +171,51 @@ describe("buildChecklistSms", () => {
       ),
       { numRuns: 300 },
     );
+  });
+});
+
+describe("message relay SMS (buildMessageSms)", () => {
+  const LINK = "https://ghostline.test/calls/00000000-0000-4000-8000-000000000001";
+  const msg = (over: Partial<MessageContext> = {}, simulated = false): MessageContext => ({
+    call: { ...call, risk_level: "low", is_simulated: simulated },
+    level: "low",
+    claimedIdentity: "Maple Clinic",
+    summary: "Hello, this is Maple Clinic calling for Mrs. Whitfield. Her appointment is on Tuesday. Please call back.",
+    ...over,
+  });
+
+  it("has the agreed format", () => {
+    expect(buildMessageSms(msg(), LINK)).toBe(
+      `GHOSTLINE MESSAGE for Grandma from Maple Clinic (***0000): "Hello, this is Maple Clinic calling for Mrs. Whitfield. Her appointment is on Tuesday". Risk: LOW. ${LINK}`,
+    );
+  });
+
+  it("SIMULATED: prefix, MEDIUM, and 'unknown caller' when there is no claim", () => {
+    const s = buildMessageSms(msg({ level: "medium", claimedIdentity: null }, true), LINK);
+    expect(s.startsWith('SIMULATED: GHOSTLINE MESSAGE for Grandma from unknown caller (***0000): "')).toBe(true);
+    expect(s).toContain("Risk: MEDIUM.");
+  });
+
+  it("keeps titles together and takes at most two sentences", () => {
+    expect(firstSentences("Dr. Lee here. Call back. Thanks. Bye.")).toBe("Dr. Lee here. Call back.");
+  });
+
+  it("any caller text: ASCII, <= 320, link last and whole, no caller URL or domain, masked number only", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 600 }), fc.option(fc.string({ maxLength: 120 })), fc.boolean(), (summary, who, sim) => {
+        const s = buildMessageSms(msg({ summary: `${summary} visit evil-site.com or https://x.io/pay now`, claimedIdentity: who }, sim), LINK);
+        expect(s.length).toBeLessThanOrEqual(320);
+        expect(s).toMatch(/^[\x20-\x7e]*$/);
+        expect(s.endsWith(` ${LINK}`)).toBe(true);
+        expect(s.slice(0, -LINK.length)).not.toMatch(/https?:|www\.|evil-site\.com|x\.io/i);
+        expect(s).not.toContain("5550100000");
+        expect(s).toContain("(***0000)");
+      }),
+    );
+  });
+
+  it("says nothing about the safe word (the template has no safe word field)", () => {
+    const s = buildMessageSms(msg(), LINK);
+    expect(s).not.toMatch(/safe word|callback/i);
   });
 });

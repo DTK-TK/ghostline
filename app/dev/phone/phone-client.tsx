@@ -48,8 +48,8 @@ interface HouseholdOption {
   id: string;
   family_name: string;
   senior_phone: string;
-  /** First family member who gets alerts: names the phone on the right. */
-  alert_name?: string | null;
+  /** Family members who get alerts, numbers masked by the server (***1234). */
+  alert_members?: { name: string; phone: string }[];
 }
 
 // API response shapes
@@ -128,6 +128,8 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [tick, setTick] = useState(() => Date.now());
   const [debugOn, setDebugOn] = useState(false);
+  // Whose phone the family-phone panel shows (full name), null = the first one.
+  const [personName, setPersonName] = useState<string | null>(null);
   const voiceRef = useRef<VoiceHandle | null>(null);
   const voiceOutRef = useRef<VoiceOutput | null>(null);
   // Always the latest handleSend, so a voice result never calls a stale closure.
@@ -409,26 +411,39 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
 
   const viewMessages: ViewMessage[] = messages.map((m, i) => ({ id: `m${i}`, speaker: m.speaker, text: m.text }));
 
-  // Oldest first, newest at the bottom, like a phone.
-  // Only this call's texts once a call has started; before that, the last two.
-  // One bubble per text: the same alert goes to each family member.
+  // Whose phone is shown. Texts are matched to people by masked number
+  // (the server masks both the same way). A text sent to both shows on both.
+  const people = selectedHousehold?.alert_members ?? [];
+  const person = people.find((m) => m.name === personName) ?? people[0] ?? null;
+  const firstName = (name: string) => name.split(/\s+/)[0] ?? name;
+
+  // Oldest first, newest at the bottom, like a phone. Only this call's texts
+  // once a call has started; before that, the last two. A put-through call
+  // goes to Grandma's line, so it shows on every family phone.
   const since = startedAt ? startedAt - 2000 : null;
-  const seenBodies = new Set<string>();
   const shown = [...inbox]
     .reverse()
     .filter((m) => since === null || Date.parse(m.created_at) >= since)
-    .filter((m) => (seenBodies.has(m.body) ? false : (seenBodies.add(m.body), true)))
+    .filter((m) => m.kind === "connected_call" || person === null || m.to_number === person.phone)
     .slice(since === null ? -2 : -6);
-  const sms: ViewSms[] = shown.map((m) => ({
-    id: m.id,
-    view:
-      m.kind === "sms"
-        ? describeSms(m.body)
-        : { ...describeSms("Ghostline is calling a family member to check."), kind: "plain" as const },
-  }));
+  const sms: ViewSms[] = shown.map((m) =>
+    m.kind === "connected_call"
+      ? {
+          id: m.id,
+          kind: "connected" as const,
+          view: describeSms(""),
+          detail: m.body.replace(/^Ghostline put through a call /, "").replace(/^from /, "From "),
+        }
+      : {
+          id: m.id,
+          view:
+            m.kind === "sms"
+              ? describeSms(m.body)
+              : { ...describeSms("Ghostline is calling this phone to check the caller is really family."), kind: "plain" as const },
+        },
+  );
   const latest = shown[shown.length - 1];
   const smsStamp = latest ? `${formatSmsTime(latest.created_at)} · simulated` : null;
-
   const startForm = !active ? (
     <div className={s.startForm}>
       <div className={s.field}>
@@ -537,7 +552,9 @@ export default function PhoneClient({ households }: { households: HouseholdOptio
         ) : null
       }
       debug={debug}
-      alertName={selectedHousehold?.alert_name ?? null}
+      alertName={person ? firstName(person.name) : null}
+      people={people.map((m) => firstName(m.name))}
+      onPickPerson={(name) => setPersonName(people.find((m) => firstName(m.name) === name)?.name ?? null)}
       sms={sms}
       smsStamp={smsStamp}
     />

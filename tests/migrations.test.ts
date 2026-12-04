@@ -28,7 +28,7 @@ describe("migration 0007 (audit fixes #1 and #4)", () => {
 
   it("is followed only by later migrations, in number order", () => {
     const files = readdirSync(join(root, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort();
-    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]);
+    expect(files.map((f) => f.slice(0, 4))).toEqual(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]);
   });
 });
 

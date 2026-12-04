@@ -156,13 +156,14 @@ describe("legitimate fixtures replayed through engine()", () => {
     }
   });
 
-  it("the doctor's-office fixture ends in completed (message) with no alert", async () => {
+  it("the doctor's-office fixture ends in completed and relays the message", async () => {
     const f = (legitimate as Fixture[]).find((x) => x.id === "legit-doctor-1")!;
     // Pad to 3 caller turns so the message path is reached.
     const r = await replay({ ...f, caller: [...f.caller, ...Array(3).fill("Please call us back.")].slice(0, Math.max(3, f.caller.length)) });
     expect(r.state).toBe("completed");
     expect(r.level).toBe("low");
-    expect(alertCall).not.toHaveBeenCalled();
+    // The message is relayed (a message SMS, never a scam alert: see tests/simulate-e2e.test.ts).
+    expect(alertCall).toHaveBeenCalledWith(expect.any(String), { messageTaken: true });
   });
 });
 

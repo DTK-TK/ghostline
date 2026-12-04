@@ -641,15 +641,12 @@ export async function engine(input: EngineInput): Promise<EngineOutput> {
   const highApplies = high !== null && high.state === nextState && nextState !== currentState;
 
   // 10b. Alerts, via the one entry point (best effort, never throws).
-  // HIGH goes out now. MEDIUM goes out on the transition into "completed"
-  // (message taken). Repeats are harmless: sending is once per recipient.
+  // HIGH goes out now. LOW and MEDIUM relay the caller's message on the
+  // transition into "completed" (message taken). Repeats are harmless:
+  // sending is once per recipient.
   if (combined.level === "high") {
     await deferWork("alert", () => alertCall(call.id));
-  } else if (
-    nextState === "completed" &&
-    currentState !== "completed" &&
-    combined.level === "medium"
-  ) {
+  } else if (nextState === "completed" && currentState !== "completed") {
     await deferWork("alert", () => alertCall(call.id, { messageTaken: true }));
   }
   // 11. Build reply.

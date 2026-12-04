@@ -21,7 +21,7 @@ const MockMessageSchema = z.object({
   id: z.string(),
   to_number: z.string(),
   body: z.string(),
-  kind: z.enum(["sms", "callback_call"]),
+  kind: z.enum(["sms", "callback_call", "connected_call"]),
   created_at: z.string(),
 });
 

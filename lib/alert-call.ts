@@ -5,10 +5,13 @@
  * It loads the call from the database, builds the alert context from stored
  * data, and calls sendAlerts().
  *
- *   HIGH    sent immediately.
- *   MEDIUM  sent when a message was taken (opts.messageTaken) or the call has
- *           ended. Before that it does nothing.
- *   LOW     nothing.
+ *   HIGH    scam alert, sent immediately.
+ *   LOW or MEDIUM with a message taken (screening finished, or Ghostline said
+ *           it would pass the message on): one MESSAGE SMS, at the transition
+ *           (opts.messageTaken) or when the call has ended.
+ *   MEDIUM  ended without a message: the risk alert, as before.
+ *   A call put through to the resident sends nothing.
+ *   A call gets a message SMS or a scam alert, never both.
  *
  * Every trigger calls this same function. Sending is once per
  * (call, alert type, recipient) inside sendAlerts(), so repeats are harmless.
@@ -18,14 +21,16 @@
 
 import { getCallById, getCallEvents } from "@/lib/db";
 import type { CallEventRow, CallRow } from "@/lib/db";
-import { sendAlerts } from "@/lib/alerts";
+import { sendAlerts, sendMessageRelay } from "@/lib/alerts";
+import { NEUTRAL_REPLY } from "@/lib/scoring/reply-guard";
+import { SAFE_WORD_REDACTED, SAFE_WORD_TRANSCRIPT } from "@/lib/safe-word-phase";
 import { safeClaimedIdentity } from "@/lib/claimed-identity";
 import { scamTypeFor } from "@/lib/scam-type";
 import { safeWordResultFrom } from "@/lib/live-status";
 import type { AlertContext } from "@/lib/alerts";
 
 export interface AlertCallOptions {
-  /** A MEDIUM caller left a message: alert now instead of at call end. */
+  /** A LOW or MEDIUM caller left a message (screening finished): relay it now, not at call end. */
   messageTaken?: boolean;
 }
 
@@ -44,6 +49,53 @@ function callbackResult(events: CallEventRow[]): AlertContext["callbackResult"] 
   return events.some((e) => e.type === "callback_started") ? "pending" : "not initiated";
 }
 
+/** Ghostline said it will pass the message on (NEUTRAL_REPLY or its own words). */
+const PASS_ON = /\bpass (?:your|the|this|that|it|a) ?(?:message )?(?:on|along)\b|\btake a message\b/i;
+
+function wasConnected(call: CallRow): boolean {
+  return call.state === "verified" || call.state === "transferring" || call.outcome === "transferred";
+}
+
+/** What the caller really said: no silences, no safe word placeholders. */
+export function callerLines(events: CallEventRow[]): string[] {
+  return events
+    .filter((e) => e.type === "transcript" && e.payload["speaker"] === "caller")
+    .map((e) => (typeof e.payload["text"] === "string" ? e.payload["text"].trim() : ""))
+    .filter((t) => t !== "" && t !== SAFE_WORD_TRANSCRIPT && !t.includes(SAFE_WORD_REDACTED));
+}
+
+/** A message was taken: screening finished into "completed", or Ghostline promised to pass it on. */
+export function messageWasTaken(events: CallEventRow[], opts: AlertCallOptions = {}): boolean {
+  if (callerLines(events).length === 0) return false;
+  if (opts.messageTaken) return true;
+  return events.some(
+    (e) =>
+      (e.type === "state_change" && e.payload["from"] === "screening" && e.payload["to"] === "completed") ||
+      (e.type === "transcript" &&
+        e.payload["speaker"] === "system" &&
+        typeof e.payload["text"] === "string" &&
+        (e.payload["text"] === NEUTRAL_REPLY || PASS_ON.test(e.payload["text"]))),
+  );
+}
+
+/**
+ * The 1-2 sentences for the message SMS. The AI summary when it is a real one
+ * and says nothing about the safe word, else the caller's own first lines.
+ */
+export function messageSummary(call: CallRow, events: CallEventRow[]): string {
+  const ai = (call.summary ?? "").trim();
+  const usable = ai !== "" && !/^Turn \d+:/.test(ai) && !/safe ?word|family word|secret word|password|passcode/i.test(ai);
+  return usable ? ai : callerLines(events).join(" ");
+}
+
+function alertTypesSent(events: CallEventRow[]): Set<string> {
+  return new Set(
+    events
+      .filter((e) => e.type === "alert_sent" && typeof e.payload["alert_type"] === "string")
+      .map((e) => e.payload["alert_type"] as string),
+  );
+}
+
 export async function alertCall(callId: string, opts: AlertCallOptions = {}): Promise<void> {
   try {
     const call = await getCallById(callId);
@@ -51,20 +103,36 @@ export async function alertCall(callId: string, opts: AlertCallOptions = {}): Pr
 
     // "critical" is reported as HIGH.
     const level = call.risk_level === "critical" ? "high" : call.risk_level;
-    if (level !== "medium" && level !== "high") return;
-    if (level === "medium" && !opts.messageTaken && !hasEnded(call)) return;
-
     const events = await getCallEvents(callId);
-    await sendAlerts({
-      call,
-      level,
-      claimedIdentity: safeClaimedIdentity(call.claimed_identity),
-      scamType: scamTypeFor(call, events, safeClaimedIdentity(call.claimed_identity)),
-      requestedAmount: call.requested_amount,
-      paymentMethod: call.payment_method,
-      safeWordResult: safeWordResultFrom(events).result,
-      callbackResult: callbackResult(events),
-    });
+    const sent = alertTypesSent(events);
+    const claimedIdentity = safeClaimedIdentity(call.claimed_identity);
+
+    const riskAlert = (lvl: "medium" | "high") =>
+      sendAlerts({
+        call,
+        level: lvl,
+        claimedIdentity,
+        scamType: scamTypeFor(call, events, claimedIdentity),
+        requestedAmount: call.requested_amount,
+        paymentMethod: call.payment_method,
+        safeWordResult: safeWordResultFrom(events).result,
+        callbackResult: callbackResult(events),
+      });
+
+    if (level === "high") {
+      if (sent.has("message")) return;
+      await riskAlert("high");
+      return;
+    }
+    if (wasConnected(call)) return;
+    if (!opts.messageTaken && !hasEnded(call)) return;
+
+    if (messageWasTaken(events, opts)) {
+      if (sent.has("risk")) return;
+      await sendMessageRelay({ call, level, claimedIdentity, summary: messageSummary(call, events) });
+      return;
+    }
+    if (level === "medium" && !sent.has("message")) await riskAlert("medium");
   } catch (err) {
     // Never log numbers or SMS bodies.
     console.error("[alert-call] failed:", err instanceof Error ? err.name : "error");

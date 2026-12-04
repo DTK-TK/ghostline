@@ -201,10 +201,10 @@ describe("follow-up fixes", () => {
     expect(vm.claim).toBe("the bank");
     expect(vm.steps[0]!.detail).toBe("Unknown number claiming to be the bank");
   });
-  it("the family phone shows only this call's texts, one bubble per text", () => {
+  it("the family phone shows only this call's texts, and only the chosen person's copy", () => {
     const client = read("app/dev/phone/phone-client.tsx");
     expect(client).toContain("Date.parse(m.created_at) >= since");
-    expect(client).toContain("seenBodies");
+    expect(client).toContain("m.to_number === person.phone");
   });
   it("the design preview route is a 404 unless DESIGN_PREVIEW=true", () => {
     expect(read("app/design-preview/[page]/page.tsx")).toContain('if (process.env.DESIGN_PREVIEW !== "true") notFound();');
